@@ -35,6 +35,19 @@
   var STORE_KEY = 'jx.sim.v1';
   var LO_MIN = 3, HI_CAP = 999999;   // HI_CAP 视为「不设上限」（50 倍以上 / 全部）；复式高关数组合赔率可能上万倍
 
+  /* 昨日复盘数据（api/sim-review.json）：异步加载，渲染时严格按北京时间昨日门禁校验 */
+  var simReview = null;
+  function bjDate(d) {
+    d = d || new Date();
+    var bj = new Date(d.getTime() + 8 * 3600 * 1000);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return bj.getUTCFullYear() + '-' + p(bj.getUTCMonth() + 1) + '-' + p(bj.getUTCDate());
+  }
+  function yesterdayKey() {
+    var d = new Date();
+    return bjDate(new Date(d.getTime() - 24 * 3600 * 1000));
+  }
+
   var state = {
     day: 'today',
     combo: 'had',      // had | hhad | ttg | had_hhad | had_ttg | hhad_ttg | mix3 | manual
@@ -160,7 +173,8 @@
       var legs = collectLegs(m, plays);
       if (legs.length) {
         out.push({
-          mid: m.id, no: m.no,
+          mid: m.id, matchId: m.matchId, no: m.no,
+          date: m.businessDate || m.date || '',
           name: (m.home.short || m.home.name) + ' vs ' + (m.away.short || m.away.name),
           legs: legs,
           manualPlays: cfg.manual ? plays.slice() : null
@@ -428,6 +442,12 @@
   function renderSim() {
     var host = U.byId('sim-body');
     if (!host) return;
+    if (state.day === 'review') {
+      var rcfg = comboOf();
+      host.innerHTML = head(rcfg) + controls(rcfg) + reviewCard() + mathCard();
+      bind();
+      return;
+    }
     var cfg = comboOf();
     var groups = buildMatchLegs();
     var lo = Math.max(LO_MIN, Math.min(state.oddsMin, HI_CAP));
@@ -491,7 +511,12 @@
   }
 
   function controls(cfg) {
-    var days = [{ k: 'today', l: '今日' }, { k: 'tomorrow', l: '明日' }, { k: 'after', l: '后天' }];
+    var days = [
+      { k: 'review', l: '昨日复盘' },
+      { k: 'today', l: '今日' },
+      { k: 'tomorrow', l: '明日' },
+      { k: 'after', l: '后天' }
+    ];
     var presets = [[3, 5], [5, 8], [8, 15], [15, 25], [25, 50], [50, HI_CAP], [3, HI_CAP]];
     function presetLabel(pr) {
       if (pr[1] >= HI_CAP) return pr[0] <= LO_MIN ? '全部' : pr[0] + '+';
@@ -606,6 +631,121 @@
       '</div>' + body + '</div>';
   }
 
+  /* ============================================================ 昨日复盘 */
+  /* 读取 api/sim-review.json（赛前快照注集 vs 今日预测页昨日已判定命中），严格按北京时间昨日门禁。
+     逐注视图与「今日」栏目同构：按当前 combo/k/赔率区间过滤参数组，逐注展示每条腿的命中与整注对/错。 */
+  function rvParamKey(combo, k, lo, hi) { return combo + '|' + k + '|' + lo + '|' + hi; }
+  /* 6 种固定搭配的展示文案（与 COMBOS 的 compText 同口径） */
+  function rvLegLine(leg, legHit, pool) {
+    var mid = String(leg[0]), no = leg[1] || '', play = leg[2] || '', sels = leg[3] || [];
+    var g = pool && pool[mid];
+    var name = g ? g.name : '';
+    var mark = legHit === true ? '<span class="rv-ok">✓ 中</span>'
+      : (legHit === false ? '<span class="rv-no">✗ 未中</span>' : '<span class="rv-pend">待定</span>');
+    return '<div class="rv-legline"><span class="rv-lname"><b>' + U.esc(no) + '</b>' +
+      (name ? ' ' + U.esc(name) : '') + '</span>' +
+      '<span class="tiny muted"> ' + U.esc(play) + ' · <b style="color:var(--accent)">' +
+      U.esc(sels.join('、')) + '</b></span>' + mark + '</div>';
+  }
+  function reviewCard() {
+    var yd = yesterdayKey();
+    var doc = simReview;
+    var title = '<div class="card mt16"><div class="card-h"><h2>昨日复盘 · ' + yd + '</h2>' +
+      '<span class="hint">赛前快照 vs 今日预测页「昨日」已判定赛果 · 参数联动 · 整注全中才计「对」</span></div>';
+    if (!doc || doc.businessDate !== yd) {
+      var why = (doc && doc.businessDate && doc.businessDate !== yd)
+        ? '当前复盘数据为历史批次 ' + U.esc(doc.businessDate) + '，与昨日(' + yd + ')不符，已隐藏。'
+        : '昨日(' + yd + ')赛果尚未出齐，或尚未生成模拟复盘快照。赛后运行 review-sim.js 后自动展示。';
+      return title + '<div class="card-b center"><div class="rv-empty">' +
+        '<div class="rv-empty-t">昨日(' + yd + ')暂无可复盘的模拟结果</div>' +
+        '<div class="rv-empty-s">' + why + '</div></div></div></div>';
+    }
+    if (!doc.paramDetails || !doc.paramDetails.length) {
+      return title + '<div class="card-b center"><div class="rv-empty">' +
+        '<div class="rv-empty-t">昨日(' + yd + ')快照暂无逐注复盘明细</div>' +
+        '<div class="rv-empty-s">请用新版 review-sim.js 重新生成 api/sim-review.json（含 paramDetails 逐注明细）。</div>' +
+        '</div></div></div>';
+    }
+
+    /* 按当前参数筛选参数组：combo + k + 赔率区间。manual/mix3 不在复盘范围 → 提示。 */
+    var REVIEW_OK = ['had', 'hhad', 'ttg', 'had_hhad', 'had_ttg', 'hhad_ttg'];
+    var pool = doc.legPool || {};
+    var lo = Math.max(LO_MIN, Math.min(state.oddsMin, HI_CAP));
+    var hi = Math.max(LO_MIN, Math.min(state.oddsMax, HI_CAP));
+    if (hi < lo) hi = lo;
+    var comboLabel = comboOf().l;
+    if (REVIEW_OK.indexOf(state.combo) < 0) {
+      return title + '<div class="card-b center"><div class="rv-empty">' +
+        '<div class="rv-empty-t">「' + U.esc(comboLabel) + '」不参与昨日复盘</div>' +
+        '<div class="rv-empty-s">昨日复盘联动今日预测页昨日赛果，仅覆盖 6 种固定搭配：胜平负 / 让球胜平负 / 总进球 / 胜平负+让球 / 胜平负+总进球 / 让球+总进球。请切换到上述模式之一。</div>' +
+        '</div></div></div>';
+    }
+    var wantKey = rvParamKey(state.combo, state.k, lo, hi);
+    var group = null;
+    doc.paramDetails.forEach(function (d) {
+      if (rvParamKey(d.combo, d.k, d.lo, d.hi) === wantKey) group = d;
+    });
+    /* 回退：所选赔率区间若不是快照 preset（如默认 3~50），取同模式/关数、
+       起点相同且覆盖最广的快照组（3~50 → 全部），并在标题标注实际口径，
+       避免用户看到空白。仅当精确匹配失败时触发。 */
+    var fallback = false, fbLo = lo, fbHi = hi;
+    if (!group) {
+      var cands = doc.paramDetails.filter(function (d) {
+        return d.combo === state.combo && d.k === state.k;
+      });
+      var sameLo = cands.filter(function (d) { return d.lo === lo; });
+      var pool = sameLo.length ? sameLo : cands;
+      if (pool.length) {
+        group = pool.slice().sort(function (a, b) { return b.hi - a.hi; })[0];
+        fallback = true; fbLo = group.lo; fbHi = group.hi;
+      }
+    }
+    if (!group) {
+      return title + '<div class="card-b center"><div class="rv-empty">' +
+        '<div class="rv-empty-t">该参数组合昨日无快照注集</div>' +
+        '<div class="rv-empty-s">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' + rangeLabel(lo, hi) +
+        ' 在昨日快照中未生成；请切换参数（快照覆盖全 6 模式 × 2/3/4 关 × 7 赔率区间）。</div></div></div></div>';
+    }
+    var fbNote = fallback
+      ? '<div class="rv-fallback">所选 ' + U.esc(rangeLabel(lo, hi)) + ' 昨日未生成对应快照，已展示最接近的 <b>' +
+        U.esc(rangeLabel(fbLo, fbHi)) + '</b> 注集（同 ' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1）。</div>'
+      : '';
+
+    /* 汇总条：当前筛选下的命中率 + 判定口径 */
+    var rate = group.rate;
+    var rc = rate === null ? 'muted' : (rate >= 0.5 ? 'pos' : 'neg');
+    var hero = '<div class="card-b"><div class="rv-hero">' +
+      '<div class="rv-hero-main"><div class="rv-hero-l">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' + rangeLabel(fbLo, fbHi) + '</div>' +
+      '<div class="rv-hero-v ' + rc + '">' + (rate === null ? '—' : U.pct(rate, 1)) + '</div>' +
+      '<div class="rv-hero-s">对 <b>' + group.hit + '</b> / 判定 <b>' + group.total + '</b> 注 · 快照 ' + group.count + ' 注' +
+      '（含 ' + (group.combos.length - group.total) + ' 注待定）</div></div>' +
+      '<div class="rv-hero-note">逐条对照今日预测页「昨日」清单：每条腿的 ✓中/✗未中<b>直接取该清单已判定结果</b>，不做事后重算；' +
+      '整注所有腿全中才计「对」，任一腿无彩果则该注「待定」不计入。' +
+      '<br>复盘时间 ' + U.esc((doc.computedAt || '').replace('T', ' ').slice(0, 19)) + '</div></div>';
+
+    /* 逐注表格：与今日栏目同构，EV 降序（快照已按此排序） */
+    var rows = group.combos.slice(0, 30).map(function (c, i) {
+      var hit = c.hit;
+      var badge = hit === true ? '<span class="rv-res ok">✓ 对</span>'
+        : (hit === false ? '<span class="rv-res no">✗ 错</span>' : '<span class="rv-res pend">待定</span>');
+      var legs = c.legs.map(function (leg, li) {
+        return rvLegLine(leg, c.legHits && c.legHits[li], pool);
+      }).join('');
+      return '<tr><td><b>' + (i + 1) + '</b></td>' +
+        '<td style="max-width:520px">' + legs + '</td>' +
+        '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
+        '<td>' + badge + '</td></tr>';
+    }).join('');
+    var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
+      '<thead><tr><th>#</th><th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th><th>复盘</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
+      '展示前 30 注（按 EV 降序，与「今日」栏目同序）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
+      '整注「对」= 所有腿全中。切换上方模式 / 关数 / 赔率区间即联动过滤对应快照注集。</p></div></div>';
+
+    return title + fbNote + hero + table + '</div></div>';
+  }
+
   function mathCard() {
     return '<div class="card mt16"><div class="card-h"><h3>串关的数学事实</h3>' +
       '<span class="hint">模拟之前请先读这一段</span></div><div class="card-b"><div class="grid-2">' +
@@ -635,7 +775,7 @@
     ink: '#16202e', ink2: '#47566b', ink3: '#7d8b9e',
     pos: '#cf2b2b', neg: '#0f8a5f', goldSoft: '#fdf3dc'
   };
-  var DAY_L = { today: '今日', tomorrow: '明日', after: '后天' };
+  var DAY_L = { review: '昨日复盘', today: '今日', tomorrow: '明日', after: '后天' };
 
   function fmtOdds(x) { return U.odds(x); }
   function fmtPct(x) { return U.pct(x, 2); }
@@ -939,4 +1079,16 @@
   /* 测试/调试用：取最近一次计算结果（tools/sim-compose-test.js 用它精确校验
      腿赔率=最高 SP、腿概率=各结果概率相加 等口径） */
   JX.simLast = function () { return lastSim; };
+  /* 异步加载昨日复盘数据（api/sim-review.json）；严格日期门禁在 reviewCard() 里执行 */
+  JX.setSimReview = function (doc) {
+    simReview = doc || null;
+    if (state.day === 'review') renderSim();
+  };
+  if (typeof fetch === 'function') {
+    fetch('api/sim-review.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (doc) {
+      if (doc && doc.businessDate) { simReview = doc; if (state.day === 'review') renderSim(); }
+    }).catch(function () { /* 无复盘数据：昨日复盘保持空态 */ });
+  }
 })(window);

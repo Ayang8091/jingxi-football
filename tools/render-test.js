@@ -19,9 +19,11 @@ var ROOT = path.join(__dirname, '..');
 var FIXTURE = path.join(__dirname, 'fixtures', 'sporttery-sample.json');
 
 var PAGES = [
-  { file: 'index.html', key: 'home', target: 'home-body', min: 4000, must: ['match-list', '今日赛事'] },
+  { file: 'index.html', key: 'home', target: 'home-body', min: 4000,
+    must: ['match-list', '今日赛事', '昨日'],
+    mustDemo: ['verify-banner', '昨日('] },
   { file: 'match.html', key: 'match', target: 'match-body', min: 6000, must: ['模型结论', '总进球数分布', '比分概率矩阵', '本场风险因子'] },
-  { file: 'sim.html', key: 'sim', target: 'sim-body', min: 4000, must: ['串关模拟', '模拟参数', '模拟结果', '串关的数学事实', '导出结果图片'] },
+  { file: 'sim.html', key: 'sim', target: 'sim-body', min: 4000, must: ['串关模拟', '模拟参数', '模拟结果', '串关的数学事实', '导出结果图片', '昨日复盘'] },
   { file: 'parlay.html', key: 'parlay', target: 'parlay-body', min: 6000, must: ['串关组合清单', '自动', '手动添加组合腿', '资金计划'] },
   { file: 'model.html', key: 'model', target: 'model-body', min: 8000, must: ['Dixon-Coles', '校准验证', '资金管理规则'] },
   { file: 'records.html', key: 'records', target: 'records-body', min: 6000, must: ['周度命中率', '月度复盘', '按玩法拆分'] },
@@ -76,12 +78,20 @@ function run(page, mode) {
     /* 等数据源的 Promise 链跑完（init → refresh → apply → 重渲染） */
     var wait = mode === 'live' ? 120 : 20;
     setTimeout(function () {
+      /* 首页：重渲染完成后切到「昨日」标签，验证动态日期视图存在（真实验证按日门禁） */
+      if (page.key === 'home') {
+        try {
+          var ybtn = w.document.querySelector('[data-day="yesterday"]');
+          if (ybtn) ybtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        } catch (e) { errors.push('切换昨日标签失败: ' + e.message); }
+      }
       var box = w.document.getElementById(page.target);
       var len = box ? box.innerHTML.length : 0;
       var body = w.document.body.textContent;
       var text = box ? box.textContent : '';
 
-      var missing = page.must.filter(function (k) {
+      var mustKeys = page.must.concat(mode === 'demo' && page.mustDemo ? page.mustDemo : []);
+      var missing = mustKeys.filter(function (k) {
         return !w.document.getElementById(k) && body.indexOf(k) < 0 && text.indexOf(k) < 0;
       });
       var navCount = w.document.querySelectorAll('.nav a').length;

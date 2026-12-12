@@ -364,6 +364,9 @@
 
     return {
       id: id,
+      matchId: raw.matchId,                       // 体彩内部场次 ID，赛后查开奖用
+      matchNum: raw.matchNumStr || '',
+      matchStatus: raw.matchStatus || '',
       no: raw.matchNumStr || '',
       league: league,
       leagueFull: fixName(raw.leagueAllName || ''),

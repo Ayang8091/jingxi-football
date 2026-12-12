@@ -102,6 +102,123 @@ window.JX_DATA = (function () {
      form 为 0-100 状态分；xg/xga 为场均预期进球/预期失球
   ------------------------------------------- */
   var matches = [
+    /* ================= 昨日 · 周日（赛果已确认，用于验证准确率） =================
+       score  = 全场比分（主:客）
+       htScore = 半场比分（主:客），供半全场玩法判定
+       recs   = 赛前锁定公示的推荐快照（判定命中用），不用赛后重算 */
+    {
+      id: 'y26091301', day: 'yesterday', no: '周日001', league: '英超', kickoff: '22:00', vtime: '2026-09-13 22:00', venue: '伊蒂哈德球场',
+      home: { name: '曼彻斯特城', short: '曼城', rank: 2, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','W','D','W','L'], homeRec: [2,1,1], xg: 2.31, xga: 0.94, form: 79, star: '核心球员', inj: [] },
+      away: { name: '水晶宫', short: '水晶宫', rank: 13, played: 4, pts: 7, gf: 6, ga: 5, recent: ['L','D','W','L','D'], homeRec: [2,1,1], xg: 1.02, xga: 1.58, form: 48, star: '核心球员', inj: [] },
+      h2h: { hw: 13, d: 3, aw: 2, goals: '41:14', last: ['3:1', '2:0', '1:1'] },
+      sp: { w: 1.55, d: 3.69, l: 5.67 }, rq: { line: -1, w: 2.05, d: 4.34, l: 2.59 },
+      euro: { open: { w: 1.78, d: 3.60, l: 4.20 }, cur: { w: 1.62, d: 3.85, l: 4.60 } },
+      ou: { line: 2.75, over: 1.92, under: 1.88 }, lam: [2.14, 0.86], goals: [0.06, 0.19, 0.27, 0.23, 0.15, 0.10], btts: 0.52,
+      conf: 4, score: '3:1', htScore: '1:0',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.55, p: 0.662, basis: 'model' },
+        { play: '让球胜平负', sel: '让胜', sp: 2.05, p: 0.451, basis: 'model' },
+        { play: '总进球', sel: '3球', sp: 4.42, p: 0.230, basis: 'model' },
+        { play: '半全场', sel: '胜平', sp: 6.80, p: 0.142, basis: 'market' },
+        { play: '比分', sel: '2:1', sp: 8.90, p: 0.112, basis: 'model' }
+      ],
+      picks: [
+        { play: '胜平负', sel: '主胜', sp: 1.55, conf: 4, stake: 1, note: '赛前锁定' },
+        { play: '让球胜平负', sel: '让胜', sp: 2.05, conf: 4, stake: 0.6, note: '赛前锁定' }
+      ],
+      tags: ['赛果已确认'], summary: '赛前推荐快照，赛后按实际比分逐条判定。', risk: '演示数据。'
+    },
+    {
+      id: 'y26091302', day: 'yesterday', no: '周日002', league: '西甲', kickoff: '23:30', vtime: '2026-09-13 23:30', venue: '圣地亚哥·伯纳乌',
+      home: { name: '皇家马德里', short: '皇马', rank: 1, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','W','W','D','W'], homeRec: [2,1,1], xg: 2.18, xga: 0.81, form: 84, star: '核心球员', inj: [] },
+      away: { name: '赫罗纳', short: '赫罗纳', rank: 6, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','L','W','D','L'], homeRec: [2,1,1], xg: 1.46, xga: 1.33, form: 61, star: '核心球员', inj: [] },
+      h2h: { hw: 8, d: 2, aw: 2, goals: '28:13', last: ['3:0', '2:1', '1:1'] },
+      sp: { w: 1.40, d: 4.11, l: 7.34 }, rq: { line: -2, w: 3.07, d: 4.22, l: 1.85 },
+      euro: { open: { w: 1.50, d: 4.20, l: 5.00 }, cur: { w: 1.44, d: 4.30, l: 5.40 } },
+      ou: { line: 3.0, over: 1.90, under: 1.90 }, lam: [2.42, 0.78], goals: [0.04, 0.16, 0.25, 0.24, 0.17, 0.14], btts: 0.46,
+      conf: 4, score: '2:1', htScore: '1:0',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.40, p: 0.731, basis: 'model' },
+        { play: '让球胜平负', sel: '让胜', sp: 3.07, p: 0.402, basis: 'model' },
+        { play: '总进球', sel: '3球', sp: 4.60, p: 0.223, basis: 'model' },
+        { play: '比分', sel: '2:1', sp: 7.50, p: 0.118, basis: 'model' }
+      ],
+      picks: [{ play: '胜平负', sel: '主胜', sp: 1.40, conf: 4, stake: 0.9, note: '赛前锁定' }],
+      tags: ['赛果已确认'], summary: '赛前推荐快照。', risk: '演示数据。'
+    },
+    {
+      id: 'y26091303', day: 'yesterday', no: '周日003', league: '意甲', kickoff: '21:00', vtime: '2026-09-13 21:00', venue: '梅阿查球场',
+      home: { name: '国际米兰', short: '国米', rank: 3, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','D','W','W','L'], homeRec: [2,1,1], xg: 1.98, xga: 1.02, form: 76, star: '核心球员', inj: [] },
+      away: { name: '拉齐奥', short: '拉齐奥', rank: 8, played: 4, pts: 7, gf: 6, ga: 5, recent: ['D','W','L','W','D'], homeRec: [2,1,1], xg: 1.38, xga: 1.31, form: 58, star: '核心球员', inj: [] },
+      h2h: { hw: 9, d: 4, aw: 3, goals: '26:15', last: ['2:0', '1:1', '3:1'] },
+      sp: { w: 1.74, d: 3.52, l: 4.85 }, rq: { line: -1, w: 2.68, d: 3.40, l: 2.31 },
+      euro: { open: { w: 1.85, d: 3.50, l: 4.10 }, cur: { w: 1.78, d: 3.55, l: 4.40 } },
+      ou: { line: 2.5, over: 1.98, under: 1.88 }, lam: [1.82, 1.06], goals: [0.10, 0.22, 0.27, 0.21, 0.12, 0.08], btts: 0.54,
+      conf: 3, score: '1:1', htScore: '0:0',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.74, p: 0.588, basis: 'model' },
+        { play: '总进球', sel: '2球', sp: 3.87, p: 0.262, basis: 'model' },
+        { play: '半全场', sel: '平平', sp: 5.60, p: 0.169, basis: 'market' },
+        { play: '比分', sel: '1:1', sp: 6.20, p: 0.099, basis: 'model' }
+      ],
+      picks: [{ play: '总进球', sel: '2球', sp: 3.87, conf: 3, stake: 0.45, note: '赛前锁定' }],
+      tags: ['赛果已确认'], summary: '赛前推荐快照。', risk: '演示数据。'
+    },
+    {
+      id: 'y26091304', day: 'yesterday', no: '周日004', league: '德甲', kickoff: '21:30', vtime: '2026-09-13 21:30', venue: '安联球场',
+      home: { name: '拜仁慕尼黑', short: '拜仁', rank: 1, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','W','W','L','W'], homeRec: [2,1,1], xg: 2.64, xga: 1.12, form: 86, star: '核心球员', inj: [] },
+      away: { name: '多特蒙德', short: '多特', rank: 4, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','L','W','W','D'], homeRec: [2,1,1], xg: 1.92, xga: 1.28, form: 70, star: '核心球员', inj: [] },
+      h2h: { hw: 11, d: 3, aw: 4, goals: '38:20', last: ['3:2', '2:2', '4:0'] },
+      sp: { w: 1.68, d: 3.91, l: 4.72 }, rq: { line: -1, w: 2.18, d: 3.62, l: 2.62 },
+      euro: { open: { w: 1.75, d: 3.80, l: 4.30 }, cur: { w: 1.70, d: 3.90, l: 4.50 } },
+      ou: { line: 3.25, over: 1.86, under: 1.94 }, lam: [2.28, 1.32], goals: [0.05, 0.14, 0.22, 0.24, 0.18, 0.17], btts: 0.62,
+      conf: 5, score: '3:2', htScore: '2:1',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.68, p: 0.642, basis: 'model' },
+        { play: '让球胜平负', sel: '让胜', sp: 2.18, p: 0.478, basis: 'model' },
+        { play: '总进球', sel: '5球', sp: 6.10, p: 0.171, basis: 'model' },
+        { play: '半全场', sel: '胜胜', sp: 4.20, p: 0.214, basis: 'market' },
+        { play: '比分', sel: '3:2', sp: 12.0, p: 0.083, basis: 'model' }
+      ],
+      picks: [{ play: '胜平负', sel: '主胜', sp: 1.68, conf: 5, stake: 0.8, note: '赛前锁定' }],
+      tags: ['赛果已确认'], summary: '赛前推荐快照。', risk: '演示数据。'
+    },
+    {
+      id: 'y26091305', day: 'yesterday', no: '周日005', league: '法甲', kickoff: '20:00', vtime: '2026-09-13 20:00', venue: '王子公园球场',
+      home: { name: '巴黎圣日耳曼', short: '巴黎', rank: 1, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','W','D','W','W'], homeRec: [2,1,1], xg: 2.32, xga: 0.98, form: 82, star: '核心球员', inj: [] },
+      away: { name: '马赛', short: '马赛', rank: 5, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','D','L','W','L'], homeRec: [2,1,1], xg: 1.54, xga: 1.40, form: 59, star: '核心球员', inj: [] },
+      h2h: { hw: 10, d: 4, aw: 4, goals: '33:19', last: ['2:1', '3:0', '1:1'] },
+      sp: { w: 1.62, d: 3.78, l: 5.24 }, rq: { line: -1, w: 2.46, d: 3.51, l: 2.44 },
+      euro: { open: { w: 1.70, d: 3.70, l: 4.80 }, cur: { w: 1.65, d: 3.80, l: 5.00 } },
+      ou: { line: 2.75, over: 1.90, under: 1.90 }, lam: [2.12, 1.04], goals: [0.08, 0.18, 0.26, 0.23, 0.14, 0.11], btts: 0.52,
+      conf: 4, score: '0:2', htScore: '0:1',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.62, p: 0.648, basis: 'model' },
+        { play: '让球胜平负', sel: '让负', sp: 2.44, p: 0.372, basis: 'model' },
+        { play: '总进球', sel: '2球', sp: 4.05, p: 0.249, basis: 'model' },
+        { play: '比分', sel: '0:2', sp: 15.0, p: 0.061, basis: 'model' }
+      ],
+      picks: [{ play: '胜平负', sel: '主胜', sp: 1.62, conf: 4, stake: 0.85, note: '赛前锁定' }],
+      tags: ['赛果已确认'], summary: '赛前推荐快照。', risk: '演示数据。'
+    },
+    {
+      id: 'y26091306', day: 'yesterday', no: '周日006', league: '欧冠', kickoff: '03:00', vtime: '2026-09-13 03:00', venue: '安菲尔德球场',
+      home: { name: '利物浦', short: '利物浦', rank: 2, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','W','L','W','W'], homeRec: [2,1,1], xg: 2.24, xga: 1.06, form: 80, star: '核心球员', inj: [] },
+      away: { name: '那不勒斯', short: '那不勒斯', rank: 4, played: 4, pts: 7, gf: 6, ga: 5, recent: ['W','D','W','L','W'], homeRec: [2,1,1], xg: 1.76, xga: 1.18, form: 68, star: '核心球员', inj: [] },
+      h2h: { hw: 4, d: 2, aw: 2, goals: '13:9', last: ['2:0', '1:1', '3:1'] },
+      sp: { w: 1.83, d: 3.62, l: 4.08 }, rq: { line: -1, w: 3.02, d: 3.55, l: 2.10 },
+      euro: { open: { w: 1.90, d: 3.60, l: 3.90 }, cur: { w: 1.86, d: 3.65, l: 4.10 } },
+      ou: { line: 2.5, over: 1.96, under: 1.84 }, lam: [1.94, 1.12], goals: [0.09, 0.20, 0.26, 0.22, 0.14, 0.09], btts: 0.56,
+      conf: 4, score: '2:0', htScore: '1:0',
+      recs: [
+        { play: '胜平负', sel: '主胜', sp: 1.83, p: 0.564, basis: 'model' },
+        { play: '总进球', sel: '2球', sp: 4.00, p: 0.257, basis: 'model' },
+        { play: '半全场', sel: '胜胜', sp: 4.60, p: 0.198, basis: 'market' },
+        { play: '比分', sel: '2:0', sp: 9.00, p: 0.094, basis: 'model' }
+      ],
+      picks: [{ play: '胜平负', sel: '主胜', sp: 1.83, conf: 4, stake: 0.7, note: '赛前锁定' }],
+      tags: ['赛果已确认'], summary: '赛前推荐快照。', risk: '演示数据。'
+    },
     /* ================= 今日 · 周一 ================= */
     {
       id: 'm26091401', day: 'today', no: '周一001', league: '英超', kickoff: '22:00', vtime: '2026-09-14 22:00',

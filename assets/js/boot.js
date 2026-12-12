@@ -50,7 +50,8 @@
 
     /* 单场剖析页：未指定 id 时默认展开信心最高的一场 */
     if (page === 'match' && !U.qs('id')) {
-      var ms = (global.JX_DATA.matches || []).slice();
+      /* 昨日为赛果验证数据，不作为默认剖析对象；默认展开今日信心最高的一场 */
+      var ms = (global.JX_DATA.matches || []).filter(function (m) { return m.day !== 'yesterday'; }).slice();
       var best = ms.sort(function (a, b) { return (b.conf || 0) - (a.conf || 0); })[0];
       if (best) { try { history.replaceState(null, '', '?id=' + best.id); } catch (e) { } }
     }

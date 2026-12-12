@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+/* ==========================================================================
+   竞析 JINGXI · 串关模拟赛后复盘
+   --------------------------------------------------------------------------
+   逻辑：读 api/cache/sim-snapshots/<date>.json（赛前快照）与
+         api/accuracy.json（今日预测页「昨日」已逐条判定的推荐命中，赛前锁定 vs 官方开奖），
+         对每个参数组的每条注：
+           · 一条腿 = 一场 + 玩法 + 若干选项（复式覆盖），任一选项命中即该腿中；
+           · 单条腿命中 = 直接取 accuracy.json 中该场该玩法该选项已判定的 hit（与今日预测页「昨日」清单联动，不事后重算）；
+           · 整注「对」= 所有腿都命中（串关全中才中）。
+         输出：
+           · 聚合：总体 / 按模式 / 按关数 / 按赔率区间 的命中率；
+           · 逐注明细 paramDetails：按 combo/k/lo/hi 索引，每注含组合赔率、每条腿的命中标记、整注对/错——
+             供前端「昨日复盘」按当前参数过滤展示，与「今日」栏目逐注表格同构。
+         写 api/sim-review.json（发布到站点，前端「昨日复盘」读取）。
+
+   用法：
+     node tools/review-sim.js --date 2026-12-11
+   ========================================================================== */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var judge = require('./verify-accuracy').judge;
+
+var ROOT = path.join(__dirname, '..');
+var SNAP_DIR = path.join(ROOT, 'api', 'cache', 'sim-snapshots');
+var RESULT_DIR = path.join(ROOT, 'api', 'cache', 'results');
+var OUT = path.join(ROOT, 'api', 'sim-review.json');
+
+var argv = process.argv.slice(2);
+function argOf(f) { var i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; }
+var date = argOf('--date');
+
+/* 把 fetch-results 的结果归并成 verify-accuracy.judge 期望的归一化结构 */
+function normResult(r) {
+  if (!r) return {};
+  var out = {};
+  ['had', 'hhad', 'ttg', 'crs', 'hafu'].forEach(function (k) {
+    if (r[k] && r[k].combination !== undefined && r[k].combination !== '') {
+      out[k] = { combination: r[k].combination };
+    }
+  });
+  return out;
+}
+
+/* 判定一条腿：leg = [matchId, no, play, [sel…]]。任一选项命中即腿中。
+   命中来源优先级：① hitMap（今日预测页昨日清单已判定，联动）→ ② 官方彩果 judge（兜底）。
+   返回 { hit: true/false/null, each: [每选项命中], src: 'accuracy'|'result' } 或 null（该场无彩果）。 */
+function judgeLeg(leg, results, hitMap) {
+  var mid = String(leg[0]), play = leg[2], sels = leg[3] || [];
+  var each = [], judged = false, any = false, usedAccuracy = false;
+  sels.forEach(function (sel) {
+    var key = mid + '|' + play + '|' + String(sel);
+    var j;
+    if (hitMap && Object.prototype.hasOwnProperty.call(hitMap, key)) {
+      j = hitMap[key]; usedAccuracy = true;
+    } else {
+      var real = results[mid];
+      if (!real) { each.push(null); return; }
+      j = judge({ play: play, sel: sel }, normResult(real));
+    }
+    each.push(j === true || j === false ? j : null);
+    if (j === true || j === false) { judged = true; if (j) any = true; }
+  });
+  if (!judged) return null;
+  return { hit: any, each: each, src: usedAccuracy ? 'accuracy' : 'result' };
+}
+
+/* 判定一注：全腿命中=对；任一腿无彩果→null（不计入）；任一腿未中→错
+   返回 { hit, legHits:[每腿命中], src }；hit=null 表示不计入 */
+function judgeCombo(combo, results, hitMap) {
+  var allHit = true, anyUnknown = false, legHits = [], srcSet = {};
+  for (var i = 0; i < combo.legs.length; i++) {
+    var r = judgeLeg(combo.legs[i], results, hitMap);
+    if (!r) { anyUnknown = true; legHits.push(null); continue; }
+    legHits.push(r.hit);
+    srcSet[r.src] = true;
+    if (!r.hit) allHit = false;
+  }
+  var hit = (anyUnknown && allHit) ? null : allHit;
+  return { hit: hit, legHits: legHits, src: srcSet.accuracy ? 'accuracy' : 'result' };
+}
+
+function acc(bucket, hit) {
+  bucket.total++; if (hit) bucket.hit++;
+}
+function rate(b) { return b.total ? Math.round(b.hit / b.total * 10000) / 10000 : null; }
+
+function main() {
+  if (!date) { console.error('需 --date <业务日>'); process.exit(1); }
+  var snapFile = path.join(SNAP_DIR, date + '.json');
+  var resultFile = path.join(RESULT_DIR, date + '.json');
+  if (!fs.existsSync(snapFile)) { console.error('缺少快照:', snapFile, '先跑 snapshot-sim.js'); process.exit(1); }
+  if (!fs.existsSync(resultFile)) { console.error('缺少赛果:', resultFile, '先跑 fetch-results.js'); process.exit(1); }
+  var accFile = path.join(ROOT, 'api', 'accuracy.json');
+  if (!fs.existsSync(accFile)) { console.error('缺少今日预测页判定:', accFile, '先跑 verify-accuracy.js'); process.exit(1); }
+  var snap = JSON.parse(fs.readFileSync(snapFile, 'utf8'));
+  var resDoc = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
+  var accDoc = JSON.parse(fs.readFileSync(accFile, 'utf8'));
+  var results = resDoc.results || {};
+  /* 今日预测页「昨日」清单已判定的命中映射：matchId|play|sel -> true/false。
+     串关复盘直接复用这份判定，保证两处数据联动、口径完全一致。 */
+  var hitMap = {};
+  (accDoc.matches || []).forEach(function (m) {
+    var mid = String(m.matchId);
+    (m.recs || []).forEach(function (r) {
+      var key = mid + '|' + r.play + '|' + String(r.sel);
+      if (r.hit === true || r.hit === false) hitMap[key] = r.hit;
+    });
+  });
+
+  var overall = { hit: 0, total: 0 };
+  var byCombo = {}, byK = {}, byRange = {};
+  var paramStats = [], paramDetails = [];
+  var sampleHits = [], sampleMisses = [];
+
+  /* 只复盘与今日预测页昨日赛果联动的 6 种固定搭配；玩法混合/手动混合不在范围 */
+  var REVIEW_COMBOS = { had: 1, hhad: 1, ttg: 1, had_hhad: 1, had_ttg: 1, hhad_ttg: 1 };
+  snap.params.forEach(function (p) {
+    if (!REVIEW_COMBOS[p.combo]) return;
+    var ps = { combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi, hit: 0, total: 0 };
+    var pd = {
+      combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi,
+      day: p.day, count: p.count, hit: 0, total: 0, combos: []
+    };
+    (p.combos || []).forEach(function (c) {
+      var jd = judgeCombo(c, results, hitMap);
+      var j = jd.hit;
+      /* 逐注明细：即使该注含无彩果腿（j=null）也保留，前端标注「待定」，与今日栏目同构展示 */
+      pd.combos.push({ sp: c.sp, p: c.p, legs: c.legs, legHits: jd.legHits, hit: j, src: jd.src });
+      if (j === null) return;
+      acc(overall, j); acc(ps, j);
+      var cb = byCombo[p.comboLabel] || (byCombo[p.comboLabel] = { hit: 0, total: 0 });
+      var kb = byK[p.k] || (byK[p.k] = { hit: 0, total: 0 });
+      var rb = byRange[p.lo + '-' + p.hi] || (byRange[p.lo + '-' + p.hi] = { hit: 0, total: 0 });
+      acc(cb, j); acc(kb, j); acc(rb, j);
+      pd.total++; if (j) pd.hit++;
+      var rec = { combo: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi, sp: c.sp, legs: c.legs, hit: j };
+      if (j && sampleHits.length < 20) sampleHits.push(rec);
+      if (!j && sampleMisses.length < 20) sampleMisses.push(rec);
+    });
+    ps.rate = rate(ps);
+    pd.rate = rate(pd);
+    paramStats.push(ps);
+    paramDetails.push(pd);
+  });
+  Object.keys(byCombo).forEach(function (k) { byCombo[k].rate = rate(byCombo[k]); });
+  Object.keys(byK).forEach(function (k) { byK[k].rate = rate(byK[k]); });
+  Object.keys(byRange).forEach(function (k) { byRange[k].rate = rate(byRange[k]); });
+
+  var doc = {
+    _note: '串关模拟赛后复盘：赛前快照注集 vs 今日预测页「昨日」已判定命中（api/accuracy.json），腿任一命中即中、整注全中才中；逐注明细 paramDetails 供前端按参数过滤展示。',
+    businessDate: date,
+    accuracyDate: accDoc.businessDate,
+    computedAt: new Date().toISOString(),
+    snapshottedAt: snap.snapshottedAt,
+    resultFetchedAt: resDoc.fetchedAt,
+    snapshotParamSets: paramDetails.length,
+    snapshotParamSetsRaw: snap.paramSets,
+    matchCount: Object.keys(results).length,
+    hit: overall.hit,
+    total: overall.total,
+    rate: rate(overall),
+    byCombo: byCombo,
+    byK: byK,
+    byRange: byRange,
+    paramStats: paramStats,
+    paramDetails: paramDetails,
+    legPool: snap.legPool || {},
+    sampleHits: sampleHits,
+    sampleMisses: sampleMisses
+  };
+  fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
+  console.log('✓ 模拟复盘', date, ':', overall.hit + '/' + overall.total,
+    '=', doc.rate === null ? '—' : (doc.rate * 100).toFixed(1) + '%', '→', OUT);
+  console.log('  按模式:', Object.keys(byCombo).map(function (k) {
+    return k + ' ' + (byCombo[k].rate === null ? '—' : (byCombo[k].rate * 100).toFixed(0) + '%');
+  }).join(' · '));
+}
+module.exports = { judgeLeg: judgeLeg, judgeCombo: judgeCombo, normResult: normResult };
+if (require.main === module) main();

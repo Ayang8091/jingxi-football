@@ -155,7 +155,50 @@ node tools/render-test.js
 
 # 演示数据校准：按各玩法真实返奖率反解市场隐含概率，保证 SP 与模型概率自洽
 node tools/calibrate-demo-data.js
+
+# 昨日验证测试（演示数据判定 + 真实准确率链路）
+node tools/verify-yesterday-test.js
+node tools/verify-accuracy-test.js
 ```
+
+### 真实准确率流水线（赛前锁定 → 赛后开奖 → 判定）
+
+首页「昨日」视图优先读取 `api/accuracy.json`（真实），无数据时回退到演示样本。生成真实数据分三步：
+
+```bash
+# ① 赛前：从官方快照锁定当日推荐快照（含 matchId），按业务日存档
+node tools/lock-predictions.js --date 2026-12-11
+
+# ② 赛后：按锁定的 matchId 逐个查中国体彩网官方开奖接口，存档彩果
+node tools/fetch-results.js --date 2026-12-11
+
+# ③ 判定：赛前推荐 vs 官方彩果逐条比对，输出 api/accuracy.json 供前端展示
+node tools/verify-accuracy.js --date 2026-12-11
+```
+
+### 串关模拟「昨日复盘」流水线（赛前快照 → 赛后复盘）
+
+串关模拟页日期栏最左侧「昨日复盘」读取 `api/sim-review.json`，按北京时间昨日门禁展示。生成分两步：
+
+```bash
+# ① 赛前：遍历所有可点参数组合（业务日 × 8 模式 × 关数 2/3/4 × 7 赔率区间），
+#    读取页面引擎的 EV 降序注集，按业务日快照到 api/cache/sim-snapshots/<date>.json
+node tools/snapshot-sim.js --date 2026-12-11
+
+# ② 赛后：快照注集 vs 官方彩果逐腿判定，输出 api/sim-review.json 供前端展示
+node tools/review-sim.js --date 2026-12-11
+```
+
+- 判定口径：一条腿 = 一场 + 玩法 + 若干选项（复式覆盖），任一选项命中即该腿中；整注全腿命中计「对」，任一腿无官方彩果则该注不计入。
+- 汇总维度：总体 / 按搭配模式 / 按关数 / 按赔率区间 的命中数、判定数、命中率，另附命中与未中样例各 20 条。
+- 中间产物 `api/cache/sim-snapshots/`（本地 .gitignore，不入库）；最终 `api/sim-review.json` 随站点发布。
+- **日期门禁**：仅当 `api/sim-review.json` 的 `businessDate` **严格等于昨日**才展示复盘统计；历史批次或无数据均显示空态，绝不冒充昨日。
+- 测试：`node tools/sim-review-test.js`（判定口径单测 + 全链路产物 + 前端门禁渲染）。
+
+- 开奖接口：`webapi.sporttery.cn/gateway/uniform/football/getFixedBonusV1.qry?clientCode=3001&matchId=X`（返回 `matchResultList`：HAD/HHAD/TTG/CRS/HAFU）。原 `getMatchResultV1` 被目标站 WAF 拦截，故改用此接口。
+- `lock-predictions` / `fetch-results` 的中间产物在 `api/cache/`（本地.gitignore，不入库）；最终 `api/accuracy.json` 会随站点发布。
+- 判定口径：胜平负 / 让球 / 总进球 / 半全场 / 比分五玩法逐条判定；彩果 code 映射 H/D/A、比分 `2:1`、半全场 `A:H`。
+- **日期门禁**：首页「昨日」按北京时间动态计算昨日日期，只有当 `api/accuracy.json` 的 `businessDate` **严格等于昨日**时才展示真实验证；旧批次（如历史归档 `accuracy-history-*.json`）或无数据均显示「暂无真实验证数据」空态，绝不把历史结果冒充昨日。官方接口只提供当前在售赛程、不回溯历史赛前数据，因此昨日验证必须**当日赛前锁定**（`lock-predictions`），次日开奖后跑 `fetch-results` + `verify-accuracy` 生成。
 
 ## 数据来源说明
 

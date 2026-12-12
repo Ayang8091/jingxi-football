@@ -231,8 +231,23 @@
      ====================================================================== */
   function renderHome() {
     var state = { day: 'today', play: '全部', league: '全部', sort: 'conf' };
-    var DAYS = [{ k: 'today', l: '今日' }, { k: 'tomorrow', l: '明日' }, { k: 'after', l: '后天' }];
+    var DAYS = [{ k: 'yesterday', l: '昨日' }, { k: 'today', l: '今日' }, { k: 'tomorrow', l: '明日' }, { k: 'after', l: '后天' }];
+    var realAcc = null;   // 赛前锁定 + 官方开奖的真实准确率数据（异步加载，须严格匹配昨日日期）
     var PLAYS = ['全部', '胜平负', '让球胜平负', '总进球', '半全场', '比分'];
+
+    /* 业务日按北京时间(UTC+8)计算；昨日 = 今天 -1 天。
+       用于校验 accuracy.json 的 businessDate 是否为真正的「昨日」，避免旧批次错配。 */
+    function bjDate(d) {
+      d = d || new Date();
+      var bj = new Date(d.getTime() + 8 * 3600 * 1000);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return bj.getUTCFullYear() + '-' + p(bj.getUTCMonth() + 1) + '-' + p(bj.getUTCDate());
+    }
+    function yesterdayKey() {
+      var d = new Date();
+      return bjDate(new Date(d.getTime() - 24 * 3600 * 1000));
+    }
+    var YESTERDAY = yesterdayKey();
 
     function dayList() { return D.matches.filter(function (m) { return m.day === state.day; }); }
 
@@ -327,9 +342,49 @@
       return all.slice(0, 3);
     }
 
+    /* 昨日验证横幅：按已锁定推荐快照 vs 实际赛果逐条判定，动态命中率。
+       只要数据层存在昨日已开赛场次就展示；实时模式官方接口无历史推荐，自动不展示。 */
+    function verifyBanner() {
+      /* 只在「昨日」视图显示验证横幅；日期严格按北京时间昨日动态计算 */
+      if (state.day !== 'yesterday') return '';
+      /* 真实数据：必须 businessDate === 昨日，否则视为旧批次，绝不冒充昨日 */
+      if (realAcc && realAcc.total && realAcc.businessDate === YESTERDAY) {
+        var rate = realAcc.rate === null ? '—' : U.pct(realAcc.rate, 1);
+        return '<div class="verify-banner real" id="verify-banner">' +
+          '<div class="vb-icon">✓</div>' +
+          '<div class="vb-body"><div class="vb-title">昨日(' + YESTERDAY + ')真实准确率 · 命中率 ' + rate + '</div>' +
+          '<div class="vb-sub">赛前锁定推荐快照，赛后按中国体彩网官方开奖结果逐条判定：' +
+          '已验证 ' + realAcc.matchCount + ' 场 · 推荐 ' + realAcc.total + ' 条命中 ' + realAcc.hit + ' 条（不做事后重算）。' +
+          '按玩法：' + Object.keys(realAcc.byPlay || {}).map(function (p) {
+            var b = realAcc.byPlay[p];
+            return p + ' ' + (100 * b.hit / b.total).toFixed(0) + '%';
+          }).join(' · ') + '</div></div>' +
+          '<div class="vb-stat"><b>' + rate + '</b><small>真实命中率</small></div>' +
+          '</div>';
+      }
+      /* 数据文件是旧批次（businessDate ≠ 昨日）：明确提示，不展示错配数据 */
+      if (realAcc && realAcc.businessDate && realAcc.businessDate !== YESTERDAY) {
+        return '<div class="verify-banner stale" id="verify-banner">' +
+          '<div class="vb-icon">!</div>' +
+          '<div class="vb-body"><div class="vb-title">昨日(' + YESTERDAY + ')暂无真实验证数据</div>' +
+          '<div class="vb-sub">当前 accuracy.json 为历史批次 ' + U.esc(realAcc.businessDate) +
+          '，非昨日数据，已隐藏避免错配。真实验证流程：赛前 lock-predictions 锁定当日推荐 → 赛后 fetch-results 抓官方开奖 → verify-accuracy 判定。' +
+          '昨日赛程需官方接口发布后方可锁定。</div></div>' +
+          '<div class="vb-stat"><b>—</b><small>待赛前锁定</small></div>' +
+          '</div>';
+      }
+      /* 无数据文件：提示空态 */
+      return '<div class="verify-banner stale" id="verify-banner">' +
+        '<div class="vb-icon">!</div>' +
+        '<div class="vb-body"><div class="vb-title">昨日(' + YESTERDAY + ')暂无真实验证数据</div>' +
+        '<div class="vb-sub">真实准确率依赖赛前锁定推荐快照 + 赛后官方开奖结果。请在赛前运行 lock-predictions，赛后运行 fetch-results 与 verify-accuracy 生成当日数据。</div></div>' +
+        '<div class="vb-stat"><b>—</b><small>待赛前锁定</small></div>' +
+        '</div>';
+    }
+
     var host = U.byId('home-body');
     host.innerHTML =
-      notice + kpis + toolbar +
+      notice + kpis + toolbar + '<div id="verify-slot">' + verifyBanner() + '</div>' +
       '<div class="grid-side">' +
         '<div>' +
           '<div class="card" id="list-card">' +
@@ -367,11 +422,58 @@
         '</div>' +
       '</div>';
 
+    /* 真实准确率逐场明细：赛前锁定推荐 vs 官方开奖彩果 */
+    function realAccTable() {
+      var order = ['胜平负', '让球胜平负', '总进球', '半全场', '比分'];
+      return '<div class="acc-tbl">' + realAcc.matches.map(function (m) {
+        var mh = 0, mt = 0;
+        (m.recs || []).forEach(function (r) { if (r.hit !== null && r.hit !== undefined) { mt++; if (r.hit) mh++; } });
+        var rows = order.map(function (play) {
+          var its = (m.recs || []).filter(function (r) { return r.play === play; });
+          if (!its.length) return '';
+          return its.map(function (r) {
+            var h = r.hit === true ? '<span class="acc-y">✓ 中</span>' : (r.hit === false ? '<span class="acc-n">✗ 未中</span>' : '<span class="muted">—</span>');
+            return '<tr><td><span class="tag t-brand">' + play + '</span></td>' +
+              '<td><b>' + U.esc(r.sel) + '</b>' + (r.sp ? ' <span class="muted num">@' + U.odds(r.sp) + '</span>' : '') + '</td>' +
+              '<td>' + h + '</td></tr>';
+          }).join('');
+        }).join('');
+        return '<div class="acc-match">' +
+          '<div class="acc-mh"><span class="no-chip">' + U.esc(m.matchNum) + '</span>' +
+            '<span class="league-chip">' + U.esc(m.league) + '</span>' +
+            '<b>' + U.esc(m.home) + ' vs ' + U.esc(m.away) + '</b>' +
+            '<span class="acc-score">彩果 胜平负:' + U.esc(m.had || '—') + ' · 让球:' + U.esc(m.hhad || '—') +
+              ' · 总进球:' + U.esc(m.ttg || '—') + ' · 比分:' + U.esc(m.crs || '—') + ' · 半全场:' + U.esc(m.hafu || '—') + '</span>' +
+            '<span class="acc-mrate">' + mh + '/' + mt + '</span>' +
+          '</div>' +
+          '<table class="tbl acc-mini"><tbody>' + rows + '</tbody></table>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
     function renderList() {
       var arr = filtered();
       var box = U.byId('match-list');
-      U.byId('list-count').textContent = '共 ' + arr.length + ' 场 · ' +
-        DAYS.filter(function (d) { return d.k === state.day; })[0].l;
+      var dayLab = DAYS.filter(function (d) { return d.k === state.day; })[0].l;
+      var slot = U.byId('verify-slot');
+      if (slot) slot.innerHTML = verifyBanner();
+      /* 昨日视图：只展示 businessDate 严格等于昨日的真实数据；旧批次/无数据 → 空态 */
+      if (state.day === 'yesterday') {
+        if (realAcc && realAcc.businessDate === YESTERDAY && realAcc.matches && realAcc.matches.length) {
+          U.byId('list-count').textContent = '共 ' + realAcc.matchCount + ' 场 · 真实开奖验证 · ' + dayLab;
+          box.innerHTML = realAccTable();
+        } else {
+          U.byId('list-count').textContent = '暂无 · ' + dayLab + '(' + YESTERDAY + ')';
+          box.innerHTML = '<div class="card-b center" style="padding:36px 20px">' +
+            '<div style="font-size:15px;font-weight:700;color:var(--ink)">昨日(' + YESTERDAY + ')暂无可验证的赛前锁定数据</div>' +
+            '<div class="small muted" style="margin-top:8px;line-height:1.7">' +
+            '真实准确率需赛前锁定推荐、赛后按官方开奖判定。昨日赛程须在赛前锁定，' +
+            '官方接口仅提供当前在售赛程，不回溯历史赛前数据。<br>' +
+            '今日(' + bjDate() + ')推荐已锁定，明日开奖后即可在这里看到昨日的真实验证结果。</div></div>';
+        }
+        return;
+      }
+      U.byId('list-count').textContent = '共 ' + arr.length + ' 场 · ' + dayLab;
       if (!arr.length) { box.innerHTML = '<div class="card-b center muted">该条件下暂无赛事。无条件推荐也是一种答案。</div>'; return; }
       box.innerHTML = arr.map(function (m) { return matchRow(m); }).join('');
     }
@@ -679,7 +781,67 @@
     U.byId('f-sort').addEventListener('change', function () { state.sort = this.value; renderList(); });
 
     renderList(); renderTop();
+
+    /* 异步加载真实准确率数据（赛前锁定 + 官方开奖），成功则优先展示真实验证 */
+    if (typeof fetch === 'function') {
+      fetch('api/accuracy.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (doc) {
+        if (doc && doc.total && doc.matches && doc.matches.length) {
+          realAcc = doc;
+          var slot = U.byId('verify-slot');
+          if (slot) slot.innerHTML = verifyBanner();
+          if (state.day === 'yesterday') renderList();
+        }
+      }).catch(function () { /* 无真实数据：保持演示兜底 */ });
+    }
   }
+
+  /* --- 昨日赛果命中判定（仅用于已锁定推荐快照，赛后不重算） --- */
+  function score3(hg, ag) { return hg > ag ? '主胜' : (hg === ag ? '平局' : '客胜'); }
+  function htChar(hg, ag) { return hg > ag ? '胜' : (hg === ag ? '平' : '负'); }
+  /* 返回 true=命中 / false=未中 / null=无赛果不判定 */
+  function judgeRec(m, rec) {
+    if (!m.score || !rec || !rec.sel) return null;
+    var p = String(m.score).split(':');
+    if (p.length !== 2) return null;
+    var hg = parseInt(p[0], 10), ag = parseInt(p[1], 10);
+    if (isNaN(hg) || isNaN(ag)) return null;
+    var sel = String(rec.sel), play = rec.play;
+    if (play === '胜平负') return sel === score3(hg, ag);
+    if (play === '让球胜平负') {
+      var line = (m.rq && isFinite(m.rq.line)) ? m.rq.line : 0;
+      var adj = hg + line;
+      return sel === (adj > ag ? '让胜' : (adj === ag ? '让平' : '让负'));
+    }
+    if (play === '总进球') {
+      var tot = hg + ag;
+      var mt = sel.match(/(\d+)\s*\+?/);
+      if (!mt) return false;
+      if (sel.indexOf('+') > -1) return tot >= parseInt(mt[1], 10);
+      return tot === parseInt(mt[1], 10);
+    }
+    if (play === '半全场') {
+      if (!m.htScore || sel.length < 2) return false;
+      var q = String(m.htScore).split(':');
+      if (q.length !== 2) return false;
+      var want = htChar(parseInt(q[0], 10), parseInt(q[1], 10)) + htChar(hg, ag);
+      return sel.slice(0, 2) === want;
+    }
+    if (play === '比分') return sel.replace(/\s/g, '') === (hg + ':' + ag);
+    return null;
+  }
+  function hitOfDay(list) {
+    var hit = 0, total = 0;
+    list.forEach(function (m) {
+      (m.recs || []).forEach(function (rec) {
+        var r = judgeRec(m, rec);
+        if (r !== null) { total++; if (r) hit++; }
+      });
+    });
+    return { hit: hit, total: total, rate: total ? hit / total : null };
+  }
+  global.JX.judgeRec = judgeRec;
 
   /* --- 单行赛事 --- */
   function rankHtml(team) {
@@ -719,6 +881,7 @@
         '<span class="no-chip">' + U.esc(m.no) + '</span>' +
         '<span class="m-time">' + U.esc(m.kickoff) + '</span>' +
         '<span class="league-chip lv-' + (lg ? Math.min(4, lg.tier) : 3) + '">' + U.esc(m.league) + '</span>' +
+        (m.score ? '<span class="score-chip" title="全场比分 / 半场比分">' + U.esc(m.score) + (m.htScore ? '<small>半 ' + U.esc(m.htScore) + '</small>' : '') + '</span>' : '') +
       '</div>' +
       '<div class="m-teams">' +
         '<div class="m-team"><span class="tname">' + U.esc(m.home.short) + '</span>' + rankHtml(m.home) + C.form(m.home.recent || [], '主队近5场') + '</div>' +
@@ -750,21 +913,26 @@
         '<div>' + C.stars(m.conf) + '</div>' +
         '<a class="tiny" href="match.html?id=' + m.id + '">完整剖析 →</a>' +
       '</div>' +
-      '<div class="m-recs">' + recsHtml(recs) + '</div>' +
+      '<div class="m-recs">' + recsHtml(recs, m) + '</div>' +
     '</div>';
   }
 
-  /* 各玩法推荐条：胜平负/让球 1 个 · 总进球/半全场 2 个 · 比分 3 个，按概率从高到低 */
-  function recsHtml(recs) {
+  /* 各玩法推荐条：胜平负/让球 1 个 · 总进球/半全场 2 个 · 比分 3 个，按概率从高到低。
+     已开赛（有 score）时，逐条标注命中 ✓ / 未中 ✗，供验证准确率。 */
+  function recsHtml(recs, m) {
     if (!recs.length) return '';
     var ORDER = ['胜平负', '让球胜平负', '总进球', '半全场', '比分'];
+    var hasScore = !!(m && m.score);
     return ORDER.map(function (play) {
       var items = recs.filter(function (p) { return p.play === play; });
       if (!items.length) return '';
       return '<span class="rc-g"><span class="rc-p">' + play + '</span>' +
         items.map(function (p) {
-          return '<span class="rc-i" title="' + (p.basis === 'market' ? '市场隐含概率' : '模型概率') + ' ' + U.pct(p.p, 1) + '">' +
-            U.esc(p.sel) + (p.sp ? '<b>@' + U.odds(p.sp) + '</b>' : '') + '</span>';
+          var jr = hasScore ? judgeRec(m, p) : null;
+          var cls = 'rc-i' + (jr === true ? ' rc-hit' : (jr === false ? ' rc-miss' : ''));
+          var mark = jr === true ? '<em class="rc-mark hit">✓ 中</em>' : (jr === false ? '<em class="rc-mark miss">✗ 未中</em>' : '');
+          return '<span class="' + cls + '" title="' + (p.basis === 'market' ? '市场隐含概率' : '模型概率') + ' ' + U.pct(p.p, 1) + '">' +
+            U.esc(p.sel) + (p.sp ? '<b>@' + U.odds(p.sp) + '</b>' : '') + mark + '</span>';
         }).join('') + '</span>';
     }).join('');
   }
