@@ -438,6 +438,7 @@
 
   /* ------------------------------------------------------------ 主渲染 */
   var lastSim = null;   // 供 PNG 导出复用的最近一次计算结果
+  var lastReview = null;  // 供昨日复盘 PNG 导出复用的当前筛选注集
 
   function renderSim() {
     var host = U.byId('sim-body');
@@ -650,8 +651,10 @@
   function reviewCard() {
     var yd = yesterdayKey();
     var doc = simReview;
+    lastReview = null;
     var title = '<div class="card mt16"><div class="card-h"><h2>昨日复盘 · ' + yd + '</h2>' +
-      '<span class="hint">赛前快照 vs 今日预测页「昨日」已判定赛果 · 参数联动 · 整注全中才计「对」</span></div>';
+      '<span class="hint">赛前快照 vs 今日预测页「昨日」已判定赛果 · 参数联动 · 整注全中才计「对」</span>' +
+      '<button class="btn-ghost" data-rvexport style="margin-left:12px">导出结果图片（PNG 长图）</button></div>';
     if (!doc || doc.businessDate !== yd) {
       var why = (doc && doc.businessDate && doc.businessDate !== yd)
         ? '当前复盘数据为历史批次 ' + U.esc(doc.businessDate) + '，与昨日(' + yd + ')不符，已隐藏。'
@@ -694,9 +697,9 @@
         return d.combo === state.combo && d.k === state.k;
       });
       var sameLo = cands.filter(function (d) { return d.lo === lo; });
-      var pool = sameLo.length ? sameLo : cands;
-      if (pool.length) {
-        group = pool.slice().sort(function (a, b) { return b.hi - a.hi; })[0];
+      var candPool = sameLo.length ? sameLo : cands;
+      if (candPool.length) {
+        group = candPool.slice().sort(function (a, b) { return b.hi - a.hi; })[0];
         fallback = true; fbLo = group.lo; fbHi = group.hi;
       }
     }
@@ -710,6 +713,11 @@
       ? '<div class="rv-fallback">所选 ' + U.esc(rangeLabel(lo, hi)) + ' 昨日未生成对应快照，已展示最接近的 <b>' +
         U.esc(rangeLabel(fbLo, fbHi)) + '</b> 注集（同 ' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1）。</div>'
       : '';
+
+    /* 缓存当前筛选注集，供导出按钮使用 */
+    lastReview = { group: group, pool: pool, comboLabel: comboLabel, k: state.k,
+      lo: fbLo, hi: fbHi, yd: yd, rate: group.rate, hit: group.hit, total: group.total,
+      fallback: fallback, note: fbNote };
 
     /* 汇总条：当前筛选下的命中率 + 判定口径 */
     var rate = group.rate;
@@ -979,6 +987,140 @@
     return cv.toDataURL('image/png');
   }
 
+  /* ============================================================ 昨日复盘 PNG 导出 */
+  function exportReviewPNG() {
+    if (!lastReview || !lastReview.group || !lastReview.group.combos || !lastReview.group.combos.length) {
+      window.alert('当前没有可导出的昨日复盘结果。');
+      return;
+    }
+    try {
+      showExportModal(drawReviewPNG(lastReview));
+    } catch (e) {
+      window.alert('导出失败：' + (e && e.message ? e.message : '当前浏览器不支持 Canvas 绘制。'));
+    }
+  }
+  /* 测试/调试用：直接返回昨日复盘导出的 PNG dataURL（无数据返回 null） */
+  JX.reviewExportDataURL = function () {
+    return lastReview && lastReview.group ? drawReviewPNG(lastReview) : null;
+  };
+  function drawReviewPNG(R) {
+    var W = 1080, PAD = 48, GAP = 16, IN = 26;
+    var measure = document.createElement('canvas').getContext('2d');
+    function f(sz, wt) { measure.font = (wt || 400) + ' ' + sz + 'px ' + FONT; return measure; }
+    function fitTxt(c, t, maxW) {
+      var txt = String(t || '');
+      while (txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1);
+      return txt + '…';
+    }
+
+    var items = R.group.combos.slice(0, 30).map(function (c, i) {
+      return {
+        rank: i + 1, odds: c.sp, p: c.p, hit: c.hit,
+        legs: c.legs.map(function (leg, li) {
+          var mid = String(leg[0]), g = R.pool && R.pool[mid];
+          return {
+            no: leg[1] || '', name: g ? g.name : '', play: leg[2] || '',
+            sel: (leg[3] || []).join('、'), hit: c.legHits && c.legHits[li]
+          };
+        })
+      };
+    });
+    var CARD_W = W - PAD * 2, LEG_H = 34, RANK_W = 60, FLAG_W = 90;
+    var noW = 0;
+    items.forEach(function (it) { it.legs.forEach(function (lg) { noW = Math.max(noW, f(14.5, 600).measureText(lg.no).width + 12); }); });
+    var legsMaxW = CARD_W - IN * 2 - RANK_W - FLAG_W - 16;
+    items.forEach(function (it) {
+      it.legs.forEach(function (lg) {
+        var prefix = lg.hit === true ? '✓ ' : (lg.hit === false ? '✗ ' : '· ');
+        lg.line = fitTxt(f(14.5, 400), prefix + lg.name + '   ' + lg.play + ' · ' + lg.sel, legsMaxW - noW);
+      });
+      it.h = IN + Math.max(it.legs.length * LEG_H + 6, 96) + IN - 8;
+    });
+
+    var rateTxt = R.rate === null || R.rate === undefined ? '—' : fmtPct(R.rate);
+    var kpis = [
+      { l: '复盘命中率', v: rateTxt },
+      { l: '对 / 判定', v: R.hit + ' / ' + R.total },
+      { l: '快照注数', v: String(R.group.count) },
+      { l: '有彩果场次', v: String(Object.keys(R.pool || {}).length) + ' 场' }
+    ];
+    var KPI_W = (CARD_W - GAP * 3) / 4, KPI_H = 92;
+    var HEAD_H = 196, KPI_TOP = 30, FOOT_H = 92, SECT_T = 26;
+    var totalH = HEAD_H + KPI_TOP + KPI_H + SECT_T +
+      items.reduce(function (sum, it) { return sum + it.h + GAP; }, -GAP) + FOOT_H;
+
+    var SCALE = 2;
+    var cv = document.createElement('canvas');
+    cv.width = W * SCALE; cv.height = Math.ceil(totalH) * SCALE;
+    var ctx = cv.getContext('2d'); ctx.scale(SCALE, SCALE);
+    function sf(sz, wt) { ctx.font = (wt || 400) + ' ' + sz + 'px ' + FONT; }
+    function ink(c) { ctx.fillStyle = c; }
+
+    ink(EX.bg); ctx.fillRect(0, 0, W, totalH);
+    var grad = ctx.createLinearGradient(0, 0, W, HEAD_H);
+    grad.addColorStop(0, EX.brand); grad.addColorStop(1, EX.brand2);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, HEAD_H);
+    ink('rgba(255,255,255,.55)'); sf(15, 500);
+    ctx.fillText('竞析 JINGXI · 串关模拟 · 昨日复盘', PAD, 44);
+    ink('#ffffff'); sf(34, 700);
+    ctx.fillText(fitTxt(ctx, R.comboLabel + ' · ' + R.k + ' 串 1 · ' + rangeLabel(R.lo, R.hi), W - PAD * 2), PAD, 92);
+    ink(EX.accent); sf(24, 700);
+    ctx.fillText('昨日(' + R.yd + ') 命中率 ' + rateTxt, PAD, 132);
+    ink('rgba(255,255,255,.78)'); sf(14, 400);
+    ctx.fillText('赛前模拟快照 vs 今日预测页「昨日」已判定赛果 · 每条腿 ✓中/✗未中 · 整注全中才计「对」', PAD, 160);
+    ink('rgba(255,255,255,.6)'); sf(12, 400);
+    ctx.fillText('生成时间：' + nowStr2() + (R.fallback ? '　·　所选区间无快照，已展示最接近的 ' + rangeLabel(R.lo, R.hi) : ''), PAD, 182);
+
+    var y = HEAD_H + KPI_TOP;
+    kpis.forEach(function (k, i) {
+      var kx = PAD + i * (KPI_W + GAP);
+      ink(EX.panel); rr(ctx, kx, y, KPI_W, KPI_H, 14); ctx.fill();
+      ctx.strokeStyle = EX.line; ctx.stroke();
+      ink(EX.ink3); sf(13, 400); ctx.fillText(fitTxt(ctx, k.l, KPI_W - 28), kx + 14, y + 32);
+      ink(EX.ink); sf(24, 700); ctx.fillText(fitTxt(ctx, k.v, KPI_W - 28), kx + 14, y + 68);
+    });
+    y += KPI_H + SECT_T;
+
+    items.forEach(function (it) {
+      ink(EX.panel); rr(ctx, PAD, y, CARD_W, it.h, 16); ctx.fill();
+      ctx.strokeStyle = it.hit === true ? EX.neg : (it.hit === false ? EX.pos : EX.line);
+      ctx.lineWidth = it.hit === null ? 1 : 1.6; ctx.stroke(); ctx.lineWidth = 1;
+      var bc = it.rank <= 3 ? EX.accent : '#dfe6ef';
+      ink(bc); ctx.beginPath(); ctx.arc(PAD + IN + 20, y + IN + 14, 19, 0, Math.PI * 2); ctx.fill();
+      ink(it.rank <= 3 ? '#ffffff' : EX.ink2); sf(15, 700);
+      var rs = String(it.rank);
+      ctx.fillText(rs, PAD + IN + 20 - ctx.measureText(rs).width / 2, y + IN + 20);
+
+      var fx = PAD + CARD_W - IN;
+      ink(it.hit === true ? EX.neg : (it.hit === false ? EX.pos : EX.ink3)); sf(15, 700);
+      var flag = it.hit === true ? '✓ 对' : (it.hit === false ? '✗ 错' : '待定');
+      ctx.fillText(flag, fx - ctx.measureText(flag).width, y + IN + 6);
+      ink(EX.accent); sf(20, 800);
+      var od = fmtOdds(it.odds);
+      ctx.fillText(od, fx - ctx.measureText(od).width, y + IN + 34);
+
+      var lx = PAD + IN + RANK_W, ly = y + IN + 4;
+      it.legs.forEach(function (lg, li) {
+        sf(14.5, 600); ink(EX.ink);
+        ctx.fillText(lg.no, lx, ly + li * LEG_H + 14);
+        sf(14.5, 400);
+        ink(lg.hit === true ? EX.neg : (lg.hit === false ? EX.pos : EX.ink2));
+        ctx.fillText(lg.line, lx + noW, ly + li * LEG_H + 14);
+        if (li < it.legs.length - 1) {
+          ctx.strokeStyle = '#eef2f7';
+          ctx.beginPath(); ctx.moveTo(lx, ly + li * LEG_H + 26); ctx.lineTo(lx + legsMaxW, ly + li * LEG_H + 26); ctx.stroke();
+        }
+      });
+      y += it.h + GAP;
+    });
+    y += FOOT_H - GAP;
+
+    ink(EX.ink3); sf(12, 400);
+    ctx.fillText('每注全腿命中计「对」；任一条腿 ✗ 即整注 ✗；任一腿无官方彩果则标「待定」、不计入判定。', PAD, y + 20);
+    ctx.fillText('本图由赛前模拟快照与赛后赛果自动比对生成，仅供结构复盘参考，不构成投注建议。', PAD, y + 44);
+    return cv.toDataURL('image/png');
+  }
+
   function showExportModal(url) {
     var old = document.getElementById('sim-export-mask');
     if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -1037,6 +1179,7 @@
         save(); renderSim();
       });
       U.on(document, 'click', '[data-simexport]', function () { exportPNG(); });
+      U.on(document, 'click', '[data-rvexport]', function () { exportReviewPNG(); });
       /* ---- 手动混合组合：勾选场次 / 搭配玩法 / 清空 ---- */
       U.on(document, 'click', '[data-smmid]', function (e, t) {
         var mid = t.dataset.smmid;

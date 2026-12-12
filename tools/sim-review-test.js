@@ -145,6 +145,7 @@ if (JSDOM) {
   w.HTMLCanvasElement.prototype.getContext = function () {
     return { scale: function(){}, fillRect: function(){}, beginPath: function(){}, moveTo: function(){}, lineTo: function(){}, stroke: function(){}, arc: function(){}, fill: function(){}, fillText: function(){}, measureText: function(){ return { width: 10 }; }, createLinearGradient: function(){ return { addColorStop: function(){} }; }, roundRect: function(){}, arcTo: function(){}, closePath: function(){}, bezierCurveTo: function(){} };
   };
+  w.HTMLCanvasElement.prototype.toDataURL = function () { return 'data:image/png;base64,STUB'; };
   scripts.forEach(function (src) {
     var code = fs.readFileSync(path.join(ROOT, src.replace(/^\.?\//, '')), 'utf8');
     try { w.eval(code); } catch (e) { errors.push('执行 ' + src + ' 失败: ' + e.message); }
@@ -188,6 +189,13 @@ if (JSDOM) {
         assert.ok(body.innerHTML.indexOf('✓ 对') > -1, '命中徽章缺失');
         assert.ok(body.innerHTML.indexOf('✗ 错') > -1, '未中徽章缺失');
         assert.ok(body.innerHTML.indexOf('今日预测页') > -1, '联动说明缺失');
+      });
+      ok('导出结果图片按钮存在', function () {
+        assert.ok(w.document.querySelector('[data-rvexport]'), '缺少昨日复盘导出按钮');
+      });
+      ok('导出 PNG 可生成', function () {
+        var url = w.JX.reviewExportDataURL();
+        assert.ok(url && url.indexOf('data:image/png') === 0, '导出 PNG 失败');
       });
       ok('参数联动：切到无快照区间自动回退最近注集', function () {
         clickSel('[data-srange="25-50"]');
