@@ -9,6 +9,9 @@
  *   POST /api/inbox/upload       → 接收 {name, data(base64), site} 写入 uploads/
  *   POST /api/inbox/ocr          → 触发 tools/inbox-ocr.js 识别所有待处理图片
  *   POST /api/inbox/review       → 保存人工复核结果 {id, fields...} 并归档
+ *   POST /api/inbox/link         → 保存批量复核 → linked.json + 只追加快照池
+ *   GET  /api/inbox/manifest.json|linked.json|review.json → 直出数据文件（前端/静态同源）
+ *   POST /api/inbox/review-run   → 次日复盘：按官方开奖判定 linked.json 三列预测
  *   GET  /api/inbox/image/:file  → 读取上传的图片（缩略图/复核对照）
  * 静态文件由同服务器托管（根目录 = 项目根），前端 fetch /api/... 同源。
  *
@@ -30,9 +33,13 @@ var RECOG = path.join(INBOX, 'recognized');
 var ARCHIVE = path.join(INBOX, 'archive');
 var MANIFEST = path.join(INBOX, 'manifest.json');
 var STATS = path.join(INBOX, 'stats.json');
+var SNAPSHOT = path.join(ROOT, 'api', 'snapshot.json');
+var LINKED = path.join(INBOX, 'linked.json');
+var REVIEW = path.join(INBOX, 'review.json');
+var SNAPSHOTS = path.join(INBOX, 'snapshots');
 
 function ensureDirs() {
-  ['uploads', 'recognized', 'archive', 'review'].forEach(function (d) {
+  ['uploads', 'recognized', 'archive', 'review', 'snapshots'].forEach(function (d) {
     var p = path.join(INBOX, d);
     if (!fs.existsSync(p)) fs.mkdirSync(p);
   });
@@ -65,7 +72,7 @@ function staticFile(req, res, urlPath) {
   var first = parts[0] || '';
   var noServe = first.charAt(0) === '.' || first === 'tools' || first === 'docs' ||
     (first === 'api' && (parts[1] === 'cache' ||
-      (parts[1] === 'inbox' && ['uploads', 'recognized', 'archive', 'review', 'manifest.json'].indexOf(parts[2]) > -1)));
+      (parts[1] === 'inbox' && ['uploads', 'recognized', 'archive', 'review', 'snapshots', 'manifest.json'].indexOf(parts[2]) > -1)));
   if (noServe || parts.indexOf('..') > -1) return send(res, 403, { error: 'forbidden' });
   var file = path.join(ROOT, norm);
   if (file.indexOf(ROOT + path.sep) !== 0) return send(res, 403, { error: 'forbidden' });
@@ -90,12 +97,36 @@ async function handleApi(req, res, urlPath) {
     });
   }
 
-  /* 首页「截图数据池」卡片与静态托管共用此 URL；本地模式下需直出 stats.json */
-  if (action === 'stats.json' && req.method === 'GET') {
-    if (!fs.existsSync(STATS)) return send(res, 200, { total: 0 });
+  /* 前端与静态托管共用这些 URL；本地模式下必须直出，不能落到 404 */
+  var JSON_FILES = { 'stats.json': STATS, 'manifest.json': MANIFEST, 'linked.json': LINKED,
+    'review.json': REVIEW, 'snapshot.json': SNAPSHOT };
+  if (JSON_FILES[action] && req.method === 'GET') {
+    var jf = JSON_FILES[action];
+    if (!fs.existsSync(jf)) return send(res, 200, action === 'stats.json' ? { total: 0 } : (action === 'manifest.json' ? { version: 1, items: [] } : {}));
     res.writeHead(200, { 'Content-Type': MIME['.json'] });
-    fs.createReadStream(STATS).pipe(res);
+    fs.createReadStream(jf).pipe(res);
     return;
+  }
+
+  /* 批量复核保存：写 linked.json + 只追加快照池，再重算统计 */
+  if (action === 'link' && req.method === 'POST') {
+    var lb;
+    try { lb = await readBody(req); } catch (e) { return send(res, 400, { error: 'bad json' }); }
+    try {
+      fs.writeFileSync(path.join(require('os').tmpdir(), 'jx-inbox-link-input.json'), JSON.stringify(lb), 'utf8');
+      var lout = cp.execFileSync('node', [path.join(__dirname, 'inbox-link.js')],
+        { encoding: 'utf8', timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
+      return send(res, 200, { ok: true, output: lout, linked: readJSON(LINKED, {}) });
+    } catch (e) { return send(res, 500, { ok: false, error: (e.stderr || e.message || '').slice(0, 800) }); }
+  }
+
+  /* 次日复盘：按官方开奖判定 linked.json 三列预测，写 review.json（不碰官方复盘文件） */
+  if (action === 'review-run' && req.method === 'POST') {
+    try {
+      var rout = cp.execFileSync('node', [path.join(__dirname, 'inbox-review.js')],
+        { encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+      return send(res, 200, { ok: true, output: rout, review: readJSON(REVIEW, {}) });
+    } catch (e) { return send(res, 500, { ok: false, error: (e.stderr || e.message || '').slice(0, 800) }); }
   }
 
   if (action === 'upload' && req.method === 'POST') {

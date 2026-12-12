@@ -9,7 +9,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var serverMode = false;
-  var state = { manifest: { items: [] }, stats: {} };
+  var state = { manifest: { items: [] }, stats: {}, linked: null, review: null, official: [] };
 
   function status(msg, cls) {
     var el = $('ib-status'); if (!el) return;
@@ -36,8 +36,22 @@
       .catch(function () { state.manifest = { items: [] }; return null; })
       .then(function () { return fetch('api/inbox/stats.json?t=' + Date.now(), { cache: 'no-store' }); })
       .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (s) { state.stats = s || {}; render(); })
-      .catch(function () { state.stats = {}; render(); });
+      .then(function (s) {
+        state.stats = s || {};
+        return fetch('api/inbox/snapshot.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+          return r.ok ? r.json() : fetch('api/snapshot.json?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r2) { return r2.ok ? r2.json() : {}; });
+        });
+      })
+      .then(function (j) {
+        state.official = (((j.payload || {}).value || {}).matchInfoList) || [];
+        return fetch('api/inbox/linked.json?t=' + Date.now(), { cache: 'no-store' });
+      })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { state.linked = j; return fetch('api/inbox/review.json?t=' + Date.now(), { cache: 'no-store' }); })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { state.review = j; render(); renderLinkTable(); renderReview(); })
+      .catch(function () { state.stats = state.stats || {}; render(); renderLinkTable(); renderReview(); });
   }
 
   function probeMode() {
@@ -51,6 +65,7 @@
             '本地全功能运行：<code>node tools/inbox-server.js</code> 然后访问 <code>http://127.0.0.1:8100/inbox.html</code>。' +
             '此处仅展示已归档的识别与统计结果。';
           $('ib-upload').disabled = true; $('ib-files').disabled = true; $('ib-site').disabled = true;
+          $('ib-link-save').disabled = true; $('ib-review-run').disabled = true;
         }
       })
       .catch(function () {
@@ -88,7 +103,7 @@
       return fetch('api/inbox/ocr', { method: 'POST' });
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.ok) { status('OCR 失败：' + (j.error || ''), 'err'); return load(); }
-      status('识别完成，请复核下方标记项', 'ok');
+      status('识别完成：请在下方按官方赛程点选三列预测并保存联动', 'ok');
       return load();
     }).catch(function (e) { status('出错：' + e.message, 'err'); });
   }
@@ -189,12 +204,114 @@
           '<div class="bar"><i style="width:' + (dist[k] / total * 100).toFixed(0) + '%"></i></div></div>';
       }).join('') : '<div class="ib-empty">暂无归档数据</div>');
   }
+  /* ---------------------------- 批量联动表 ------------------------------ */
+  function fillDates() {
+    var sel = $('ib-date'); if (!sel) return;
+    var dates = [];
+    state.official.forEach(function (b) { if (b.businessDate && dates.indexOf(b.businessDate) < 0) dates.push(b.businessDate); });
+    dates.sort();
+    var keep = sel.value || (state.linked && state.linked.businessDate) || dates[dates.length - 1] || '';
+    sel.innerHTML = dates.map(function (d) {
+      return '<option value="' + esc(d) + '"' + (d === keep ? ' selected' : '') + '>' + esc(d) + '</option>';
+    }).join('');
+  }
+  function renderLinkTable() {
+    fillDates();
+    var box = $('ib-link-table'); if (!box) return;
+    var d = $('ib-date').value;
+    var batch = state.official.filter(function (b) { return b.businessDate === d; })[0];
+    var matches = (batch && batch.subMatchList) || [];
+    if (!matches.length) { box.innerHTML = '<div class="ib-empty">暂无官方赛程快照，无法生成联动表。</div>'; return; }
+    var linkedMap = {}, reviewMap = {};
+    ((state.linked && state.linked.items) || []).forEach(function (x) { linkedMap[x.matchNumStr] = x; });
+    ((state.review && state.review.matches) || []).forEach(function (x) { reviewMap[x.matchNumStr] = x; });
+    function opts(vals, cur) {
+      return vals.map(function (v) {
+        return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + (v || '—') + '</option>';
+      }).join('');
+    }
+    var hads = ['', '胜', '平', '负'], ttgs = [''], hfs = ['', '胜胜', '胜平', '胜负', '平胜', '平平', '平负', '负胜', '负平', '负负'];
+    for (var i = 0; i <= 7; i++) ttgs.push(i + '球');
+    var rows = matches.map(function (m) {
+      var k = m.matchNumStr || '', lk = linkedMap[k] || {}, rv = reviewMap[k] || {};
+      var hit = rv.hit || {};
+      function mark(key) {
+        var h = hit[key], r = rv.real && rv.real[key];
+        return '<span class="lk-hit ' + (h === true ? 'y' : h === false ? 'n' : 'p') + '">' +
+          (h === true ? '✓' : h === false ? '✗' : (r ? '·' : '—')) + '</span';
+      }
+      return '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(m.leagueAbbName || '') + '</td><td>' +
+        esc(m.homeTeamAbbName || '') + ' vs ' + esc(m.awayTeamAbbName || '') + '</td>' +
+        '<td><select id="ib-had-' + esc(k) + '">' + opts(hads, lk.had || '') + '</select></td>' +
+        '<td><select id="ib-ttg-' + esc(k) + '">' + opts(ttgs, lk.ttg || '') + '</select></td>' +
+        '<td><select id="ib-hafu-' + esc(k) + '">' + opts(hfs, lk.hafu || '') + '</select></td>' +
+        '<td>' + mark('had') + ' ' + mark('ttg') + ' ' + mark('hafu') + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<table class="lk-tbl"><thead><tr><th>编号</th><th>赛事</th><th>对阵</th><th>胜平负</th><th>总进球</th><th>半全场</th><th>复盘</th></tr></thead><tbody>' +
+      rows + '</tbody></table>' + (state.linked
+        ? '<div class="tiny muted" style="margin-top:8px">已联动：' + esc(state.linked.sourceSite || '') + ' · ' +
+          esc(String(state.linked.generatedAt || '').slice(0, 16).replace('T', ' ')) + ' · ' + state.linked.matchCount + ' 场</div>'
+        : '');
+    var hint = $('ib-ocr-hint');
+    var last = state.manifest.items && state.manifest.items[state.manifest.items.length - 1];
+    if (hint && last && last.ocr && last.ocr.rawText) {
+      hint.style.display = ''; hint.textContent = 'OCR 原文（仅供参考）：' + last.ocr.rawText.slice(0, 400);
+    }
+    var btn = $('ib-link-save'); if (btn) btn.disabled = !serverMode;
+  }
+  function saveLink() {
+    if (!serverMode) { status('静态模式无法保存联动', 'err'); return; }
+    var d = $('ib-date').value;
+    var batch = state.official.filter(function (b) { return b.businessDate === d; })[0];
+    var items = ((batch && batch.subMatchList) || []).map(function (m) {
+      var k = m.matchNumStr || '';
+      var g = function (p) { var el = $('ib-' + p + '-' + k); return el ? el.value : ''; };
+      return { matchNumStr: k, had: g('had'), ttg: g('ttg'), hafu: g('hafu') };
+    }).filter(function (x) { return x.had || x.ttg || x.hafu; });
+    if (!items.length) { status('请至少点选一场预测', 'err'); return; }
+    var last = state.manifest.items && state.manifest.items[state.manifest.items.length - 1];
+    status('正在写入联动与快照池…');
+    fetch('api/inbox/link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ businessDate: d, sourceSite: $('ib-site').value,
+        imageFile: last ? last.file : '', ocrText: last && last.ocr ? last.ocr.rawText : '', items: items })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { status('联动失败：' + (j.error || ''), 'err'); return; }
+      status('联动完成：' + ((j.linked && j.linked.matchCount) || items.length) + ' 场已写入并联动', 'ok');
+      return load();
+    }).catch(function (e) { status('出错：' + e.message, 'err'); });
+  }
+  function runReview() {
+    if (!serverMode) { status('静态模式无法运行复盘', 'err'); return; }
+    status('正在按官方开奖复盘…');
+    fetch('api/inbox/review-run', { method: 'POST' })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { status('复盘失败：' + (j.error || ''), 'err'); return; }
+        status('复盘完成', 'ok'); return load();
+      }).catch(function (e) { status('出错：' + e.message, 'err'); });
+  }
+  function renderReview() {
+    var box = $('ib-review-sum'); if (!box) return;
+    var r = state.review;
+    if (!r || !r.summary) { box.innerHTML = ''; return; }
+    var s = r.summary;
+    box.innerHTML = '<div class="lk-sum"><span>复盘日期 <b>' + esc(r.businessDate || '') + '</b></span>' +
+      '<span>判定 <b>' + s.judged + '</b> 项</span><span>命中 <b>' + s.hit + '</b> 项</span>' +
+      '<span>命中率 <b>' + (s.rate == null ? '—' : (s.rate * 100).toFixed(1) + '%') + '</b></span></div>';
+  }
+
   function render() { renderList(); renderStats(); }
 
   /* ---------------------------- 初始化 ---------------------------------- */
   document.addEventListener('DOMContentLoaded', function () {
     $('ib-upload').onclick = function () { upload($('ib-files').files); };
     $('ib-refresh').onclick = function () { load(); };
-    probeMode().then(load);
+    $('ib-link-save').onclick = saveLink;
+    $('ib-review-run').onclick = runReview;
+    $('ib-date').onchange = renderLinkTable;
+    probeMode().then(function () {
+      if (!serverMode) { $('ib-link-save').disabled = true; $('ib-review-run').disabled = true; }
+      return load();
+    });
   });
 })();

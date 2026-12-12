@@ -67,27 +67,28 @@ https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry
 
 ### 截图投喂数据池（各网站赛果/预测截图）
 
-原端口机制已下线（足彩狗数据不完整、映射端口为同源数学变换）。现由独立入口 `inbox.html` 承接「人工上传各网站赛果/预测截图 → 本地 OCR 识别 → 低置信度标记 → 人工复核 → 快照归档 → 统计分析 → 栏目展示」全流程，页面原有布局不变。
+原端口机制已下线（足彩狗数据不完整、映射端口为同源数学变换）。现由独立入口 `inbox.html` 承接「上传 → OCR 原文存档 → 官方赛程骨架点选复核 → 联动写入 + 快照池 → 各栏目展示 → 次日复盘」全流程。投喂窗独立，但数据联动全站；官方实时入口不受影响。
 
 | 环节 | 实现 | 产物 |
 | --- | --- | --- |
-| 上传入口 | `inbox.html` + `assets/js/pages-inbox.js`，本地服务 `POST /api/inbox/upload`（base64） | `api/inbox/uploads/` |
-| OCR 识别 | `tools/inbox_ocr.py`（macOS Vision.framework，中英双语）由 `tools/inbox-ocr.js` 编排 | `api/inbox/recognized/<id>.json` |
-| 低置信度标记 | `uncertainRatio > 0.25` 或缺赛事编号/对阵双方 → `status: review`，不进入统计 | 同识别文件 `needsReview` / `reviewReason` |
-| 人工复核 | `POST /api/inbox/review`，确认字段后写归档并自动重算统计 | `api/inbox/archive/<id>.json` |
-| 统计分析 | `tools/inbox-analyze.js`，仅统计已归档数据：命中率、来源网站/联赛分布、OCR 质量 | `api/inbox/stats.json` |
-| 栏目展示 | 首页右栏「截图数据池」卡片读取 `api/inbox/stats.json`；合规页标注两类数据来源 | — |
+| 上传入口 | `inbox.html` + `assets/js/pages-inbox.js`，`POST /api/inbox/upload`（base64） | `api/inbox/uploads/` |
+| OCR 存档 | `tools/inbox_ocr.py`（Vision）由 `tools/inbox-ocr.js` 编排，原文逐行存档供核对 | `api/inbox/recognized/<id>.json` |
+| 批量联动复核 | 按官方 `subMatchList` 生成 20 行骨架，逐场点选「胜平负/总进球/半全场」；`POST /api/inbox/link` | `api/inbox/linked.json` |
+| 快照池 | `tools/inbox-link.js` 每次保存只追加一份不可变批次快照（含原图哈希、OCR 原文、三列预测） | `api/inbox/snapshots/*.json` |
+| 栏目联动 | 首页赛事清单按 `matchNumStr` 加「外部 胜/2球/胜胜」角标；导出图页脚标注来源；合规页列三类隔离数据源 | — |
+| 次日复盘 | `tools/inbox-review.js` 按比赛编号取官方开奖判三列命中；`POST /api/inbox/review-run` | `api/inbox/review.json` |
+| 统计分析 | `tools/inbox-analyze.js`，仅统计归档数据 | `api/inbox/stats.json` |
 
-**数据池隔离**：`api/inbox/` 与昨日复盘完全隔离，不读写 `api/accuracy.json`、`api/sim-review.json`、`api/snapshot.json`。总账见 `api/inbox/manifest.json`。
+**隔离边界**：投喂链路**只读**官方 `api/snapshot.json` 的比赛编号/队名/联赛与开奖结果；**绝不写回** `api/snapshot.json`、`api/accuracy.json`、`api/sim-review.json`。官方实时赛程、赔率与昨日复盘独立运行。总账见 `api/inbox/manifest.json`。
 
 **两种运行模式**：
 
-- 本地（需上传/OCR/复核）：`node tools/inbox-server.js`，访问 `http://127.0.0.1:8100/inbox.html`，默认端口 8100。
-- 静态托管（GitHub Pages，只读）：上传/复核按钮禁用，仅展示已归档统计；归档由本地生成后随站点发布。
+- 本地（全功能）：`node tools/inbox-server.js`，访问 `http://127.0.0.1:8100/inbox.html`。
+- 静态托管（只读）：上传/点选/复盘按钮禁用，展示已归档的 `linked.json` / `review.json` / `stats.json`；这些文件随站点发布。
 
-**OCR 口径**：Vision 的 confidence 恒为 0.5，故以「首选/次选差异」作为不确定性信号。中文截图识别质量不稳定，不承诺全自动准确；低质量一律进入人工复核，不构成任何投注建议。
+**OCR 口径（重要）**：Vision 对「今日看点」这类艺术字渐变表格的整图/表头/单元格识别均输出乱码（实测不确定行 100%），放大灰度也无收益。因此不承诺全自动识别；改为**以官方赛程为骨架、按场次点选复核**，OCR 原文仅作对照参考。低置信度标记与人工复核能力保留，不构成任何投注建议。
 
-回归验证：上传 → OCR → 复核 → 归档 → 统计命中率全链路已端到端跑通，测试数据已清理。
+回归验证：上传 → OCR 存档 → 20 场点选联动 → 快照池 → 首页角标/导出署名 → 次日复盘（实测判定 12 项命中 5 项）全链路跑通，测试数据已清理。
 
 ### 串关搭配栏目
 
@@ -229,7 +230,7 @@ node tools/review-sim.js --date 2026-12-11
 | 数据源 | 提供内容 | 更新频率 |
 | --- | --- | --- |
 | 中国体育彩票官方接口 | 竞彩赛程、SP 赔率、开奖结果 | 实时直连 |
-| 各网站赛果/预测截图（人工投喂） | 队名/联赛/赛事编号/预测方向/赛果，本地 OCR 识别 + 人工复核后归档 | 按需上传，仅归档数据纳入统计 |
+| 各网站预测截图（人工投喂） | 官方赛程骨架 + 点选复核的三列预测，写入 `linked.json` 并联动首页/导出图；次日按官方开奖出 `review.json` | 按需上传，只读官方数据，不写回 |
 
 实时赛程与赔率仅来自官方接口；截图数据池为人工归档的补充研究数据，经复核后方可统计。中国体育彩票竞彩足球由国家体育总局体育彩票管理中心统一管理，请通过官方渠道购彩；本站内容为统计分析与概率研究，不构成投注建议。
 

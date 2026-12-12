@@ -6,7 +6,7 @@
 <title>截图投喂数据池 · 各网站赛果/预测截图识别归档 | 竞析 JINGXI</title>
 <meta name="description" content="人工上传各大网站赛果或预测截图，本地 OCR 自动识别赛事/预测/赛果，人工复核后归档到独立数据池并统计分析。与官方实时数据及昨日复盘完全隔离。">
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="assets/css/main.css?v=2026121303">
+<link rel="stylesheet" href="assets/css/main.css?v=2026121304">
 <style>
 .inbox-wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
 .ib-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
@@ -55,6 +55,14 @@
 .ib-dist .bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:3px 0 8px}
 .ib-dist .bar i{display:block;height:100%;background:var(--brand-2)}
 .ib-empty{text-align:center;color:var(--ink-3);font-size:13px;padding:28px 10px}
+.lk-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+.lk-tbl th,.lk-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.lk-tbl th{background:var(--panel-2);color:var(--ink-2);font-weight:700;position:sticky;top:0}
+.lk-tbl tr:nth-child(even) td{background:rgba(127,150,180,.05)}
+.lk-tbl select{font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--line-2);border-radius:4px;background:#fff;color:var(--ink);min-width:62px}
+.lk-hit{font-weight:700}.lk-hit.y{color:#c0392b}.lk-hit.n{color:#2e8b57}.lk-hit.p{color:var(--ink-3)}
+.lk-sum{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-top:12px;padding:10px 14px;background:var(--panel-2);border-radius:6px}
+.lk-sum b{font-size:16px;color:var(--brand-ink)}
 </style>
 </head>
 <body>
@@ -93,13 +101,29 @@
   </div>
 
   <div class="ib-card">
-    <h2>③ 统计分析（仅计入人工复核确认的数据）</h2>
+    <h2>③ 批量联动复核（官方赛程骨架）</h2>
+    <div class="ib-bd">
+      <div class="ib-note">上传截图后，按官方赛程逐场点选三列预测。保存后自动写入 <code>linked.json</code> 与只追加快照池，并联动首页清单、比赛详情页与导出图。OCR 原文仅作核对参考；官方实时数据不受影响。</div>
+      <div class="ib-form">
+        <select id="ib-date" aria-label="选择业务日期"></select>
+        <button class="ib-btn" id="ib-link-save">保存并联动</button>
+        <button class="ib-btn ghost" id="ib-review-run">运行次日复盘</button>
+        <span class="ib-status" id="ib-link-status" style="margin:0"></span>
+      </div>
+      <div id="ib-ocr-hint" class="ib-note" style="margin-top:12px;max-height:88px;overflow:auto;display:none"></div>
+      <div id="ib-link-table" style="overflow:auto"></div>
+      <div id="ib-review-sum"></div>
+    </div>
+  </div>
+
+  <div class="ib-card">
+    <h2>④ 统计分析（仅计入人工复核确认的数据）</h2>
     <div class="ib-bd">
       <div class="ib-stats" id="ib-kpis"></div>
       <div class="ib-dist" id="ib-dist" style="margin-top:16px"></div>
     </div>
   </div>
 </main>
-<script src="assets/js/pages-inbox.js?v=2026121303"></script>
+<script src="assets/js/pages-inbox.js?v=2026121304"></script>
 </body>
 </html>

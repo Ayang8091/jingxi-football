@@ -69,10 +69,14 @@
       '<div class="card" id="data"><div class="card-h"><h2>三、数据来源与更新机制</h2>' +
         '<span class="tiny muted">这一节决定了本站是否可持续</span></div>' +
         '<div class="card-b"><div class="callout" id="law-port-box">' +
-          '<h4>两类数据来源</h4>' +
-          '<p class="small mb0"><b>① 实时赛程与赔率</b>：中国体彩网官方公开接口，页面加载自动获取。<br>' +
-          '<b>② 各网站赛果/预测截图</b>：由「截图投喂」入口人工上传，本地 OCR 识别后归档到独立数据池，' +
-          '经人工复核后方可纳入统计。识别失败或低置信度的数据会标记并保留复核，<b>不构成任何投注建议</b>。</p></div></div>' +
+          '<h4>三类数据来源（彼此隔离）</h4>' +
+          '<p class="small mb0"><b>① 实时赛程与赔率</b>：中国体彩网官方公开接口，页面加载自动获取，独立运行。<br>' +
+          '<b>② 截图投喂外部预测</b>：由「截图投喂」入口人工上传，OCR 原文存档；因艺术字表格识别不可靠，' +
+          '以官方赛程为骨架逐场点选复核，写入独立 <code>linked.json</code> 与只追加快照池。' +
+          '仅<b>只读</b>官方比赛编号/队名/开奖结果，绝不写回实时赛程、赔率或昨日复盘文件；' +
+          '联动展示于首页清单与导出图。<br>' +
+          '<b>③ 昨日复盘</b>：赛前锁定推荐 + 官方开奖判定，独立于截图投喂。次日「运行次日复盘」只产生 ' +
+          '<code>review.json</code>，不改官方复盘结果。以上均<b>不构成任何投注建议</b>。</p></div></div>' +
         '<div class="card-b flush"><table class="tbl"><thead><tr>' +
           '<th>数据源</th><th>字段</th><th>更新频率</th></tr></thead><tbody>' +
           data.sources.map(function (s) {
