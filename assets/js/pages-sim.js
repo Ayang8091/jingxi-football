@@ -980,8 +980,9 @@
 
     /* ---------- 页脚 ---------- */
     var ds = (global.JX.DS && global.JX.DS.state) ? global.JX.DS.state() : {};
+    var srcName = (global.JX.DS && global.JX.DS.portInfo) ? global.JX.DS.portInfo().name : '中国体彩网官方接口';
     ink(EX.ink3); sf(12.5, 400);
-    ctx.fillText('数据：中国体彩网官方接口 · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—'), PAD, y + 24);
+    ctx.fillText('数据：' + srcName + ' · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—'), PAD, y + 24);
     ctx.fillText('水位随关数相乘、概率随关数相除：串关越多，期望越差。本图由模型自动计算生成，仅供结构参考，请理性购彩。', PAD, y + 48);
 
     return cv.toDataURL('image/png');

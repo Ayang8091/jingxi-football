@@ -34,6 +34,7 @@
         '<div class="sb-left">' +
           '<span class="sb-dot"></span>' +
           '<span class="sb-txt" id="sb-txt">正在连接数据接口…</span>' +
+          '<select class="sb-port" id="jx-port" aria-label="切换预测数据端口" title="切换预测数据来源"></select>' +
           '<span class="sb-meta" id="sb-meta"></span>' +
           '<span class="sb-msg" id="sb-msg"></span>' +
         '</div>' +
@@ -92,7 +93,7 @@
           '</div>' +
         '</div>' +
         '<div class="foot-note">' +
-          '© 2026 竞析 JINGXI。数据来自中国体育彩票公开发布信息，页面加载时自动获取，可通过顶部「数据更新」立即重新拉取。' +
+          '© 2026 竞析 JINGXI。数据来源：<span id="foot-src">中国体彩网官方接口</span>，可通过顶部端口选择器切换数据来源。' +
           '模型输出的概率是长期统计意义上的期望，不代表单场结果。历史表现不代表未来收益。' +
           '<br>监管提示：中国体育彩票竞彩足球由国家体育总局体育彩票管理中心统一管理，请在具备合法资质的彩票销售网点购买。未满 18 周岁禁止购彩。' +
         '</div>' +
@@ -104,7 +105,50 @@
     /* 绑定「数据更新」按钮 */
     var btn = U.byId('jx-refresh');
     if (btn) btn.addEventListener('click', onRefresh);
+    /* 绑定「数据端口」切换 */
+    var sel = U.byId('jx-port');
+    if (sel) sel.addEventListener('change', onPortChange);
+    fillPortOptions();
     renderStatus();
+  }
+
+  /* 填充端口下拉（仅一次） */
+  function fillPortOptions() {
+    var sel = U.byId('jx-port');
+    if (!sel || sel.options.length) return;
+    var DSx = global.JX.DS;
+    if (!DSx || !DSx.ports) return;
+    var ports = DSx.ports();
+    ports.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+  }
+
+  /* 端口切换处理 */
+  function onPortChange(e) {
+    var DSx = global.JX.DS;
+    if (!DSx || !DSx.switchPort) return;
+    var id = e.target.value;
+    msg('正在切换数据端口…', '');
+    DSx.switchPort(id).then(function (r) {
+      if (r.ok) msg('已切换：' + r.source, '');
+      else msg('切换失败，已回退官方数据：' + (r.reason || ''), 'warn');
+    });
+  }
+
+  /* 当前数据来源名称（全站署名统一由此读取，跟随端口切换） */
+  function srcName() {
+    var DSx = global.JX.DS;
+    if (DSx && DSx.portInfo) return DSx.portInfo().name;
+    return '中国体彩网官方接口';
+  }
+  function srcSite() {
+    var DSx = global.JX.DS;
+    if (DSx && DSx.portInfo) return DSx.portInfo().site;
+    return 'sporttery.cn';
   }
 
   /* -------------------------------------------------- 数据状态条渲染 / 更新 */
@@ -127,7 +171,8 @@
       txt.textContent = st.progress || '正在更新数据…';
       meta.textContent = '';
     } else if (st.mode === 'live') {
-      txt.textContent = '实时数据 · 中国体彩网官方接口';
+      var pinfo = DSx && DSx.portInfo ? DSx.portInfo() : { name: '官方数据' };
+      txt.textContent = '实时数据 · ' + pinfo.name;
       meta.textContent = '更新 ' + (st.fetchedAt || st.updatedAt || '—') + ' · 可分析 ' + st.count + ' 场';
     } else {
       txt.textContent = '演示数据';
@@ -143,6 +188,12 @@
           : '演示数据');
       pill.className = 'pill-live' + (st.mode === 'live' && !st.loading ? '' : ' pill-demo');
     }
+    /* 同步端口下拉选中态 */
+    var sel = U.byId('jx-port');
+    if (sel && st.currentPort && sel.value !== st.currentPort) sel.value = st.currentPort;
+    /* 页脚来源署名跟随端口 */
+    var fsrc = U.byId('foot-src');
+    if (fsrc) fsrc.textContent = srcName();
     paintMsg();
   }
 
@@ -303,10 +354,12 @@
 
     /* --- 实时数据模式下的口径说明 --- */
     var notice = isLive
-      ? '<div class="notice-strip"><div><b>当前为官方实时数据模式。</b>' +
-        '赛程、双方球队、联赛与各玩法赔率（胜平负 / 让球 / 总进球 / 比分 / 半全场）均来自中国体彩网公开接口，点顶部「数据更新」可随时重新拉取。' +
-        '模型由官方赔率反解 λ 后重算各玩法概率：胜平负、让球胜平负各取概率最高的 1 个方向，总进球、半全场各取 2 个，比分取 3 个，均按概率从高到低排列。' +
-        '其中半全场因模型无法分解半场进程，概率取该玩法官方赔率去水后的隐含概率，已在条目中标注。' +
+      ? '<div class="notice-strip"><div><b>当前数据端口：' + U.esc(srcName()) + '。</b>' +
+        '赛程、双方球队、联赛与各玩法赔率（胜平负 / 让球 / 总进球 / 比分 / 半全场）均来自该端口数据源，可在顶部选择器切换。' +
+        (global.JX.DS && global.JX.DS.portNote && global.JX.DS.portNote()
+          ? '<br><span class="tiny">' + U.esc(global.JX.DS.portNote()) + '</span>' : '') +
+        '模型由赔率反解 λ 后重算各玩法概率：胜平负、让球胜平负各取概率最高的 1 个方向，总进球、半全场各取 2 个，比分取 3 个，均按概率从高到低排列。' +
+        '其中半全场因模型无法分解半场进程，概率取该玩法赔率去水后的隐含概率，已在条目中标注。' +
         '<a href="compliance.html#data">查看数据源说明 →</a></div></div>'
       : '';
 
@@ -388,7 +441,7 @@
       '<div class="grid-side">' +
         '<div>' +
           '<div class="card" id="list-card">' +
-            '<div class="card-h"><h3>赛事预测清单 <span class="hint" id="list-count"></span></h3>' +
+            '<div class="card-h"><h3>赛事预测清单 <span class="src-tag" id="list-src">来源：' + U.esc(srcName()) + '</span> <span class="hint" id="list-count"></span></h3>' +
               '<button class="btn-ghost" data-homexport style="margin-left:12px;padding:3px 12px;font-size:12px;flex-shrink:0">导出结果图片（PNG 长图）</button>' +
               '<span class="tiny muted" style="margin-left:12px">各玩法按概率从高到低推荐：胜平负/让球 1 · 总进球/半全场 2 · 比分 3</span></div>' +
             '<div class="card-b flush"><div class="match-list" id="match-list"></div></div>' +
@@ -618,7 +671,13 @@
       ink('rgba(255,255,255,.55)'); sf(15, 500);
       ctx.fillText('竞析 JINGXI · 今日预测', PAD, 44);
       ink('#ffffff'); sf(38, 700);
-      ctx.fillText(fit(ctx, '今日赛事推荐一览', W - PAD * 2 - 220), PAD, 96);
+      var headTitle = fit(ctx, '今日赛事推荐一览', W - PAD * 2 - 220);
+      var headTitleW = ctx.measureText(headTitle).width;
+      ctx.fillText(headTitle, PAD, 96);
+      /* 标题后标注数据来源（跟随端口切换），预留右侧推荐条空间 */
+      sf(14, 500); ink('rgba(255,255,255,.85)');
+      var srcTag = fit(ctx, '来源：' + srcName(), W - PAD * 2 - headTitleW - 24 - 130);
+      ctx.fillText(srcTag, PAD + headTitleW + 18, 96);
       sf(26, 700); ink(EXC.accent);
       var tagTxt = '推荐 ' + nRec + ' 条';
       ctx.fillText(tagTxt, W - PAD - ctx.measureText(tagTxt).width, 60);
@@ -721,7 +780,7 @@
       /* ---------- 页脚 ---------- */
       var ds = (global.JX.DS && global.JX.DS.state) ? global.JX.DS.state() : {};
       ink(EXC.ink3); sf(12.5, 400);
-      ctx.fillText('数据：中国体彩网官方接口 · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—'), PAD, y + 24);
+      ctx.fillText('数据：' + srcName() + ' · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—'), PAD, y + 24);
       ctx.fillText('概率为模型/市场口径的长期参考，不构成任何盈利承诺；EV 为正仅代表模型概率高于市场定价。请理性购彩，量力而行。', PAD, y + 48);
 
       return cv.toDataURL('image/png');

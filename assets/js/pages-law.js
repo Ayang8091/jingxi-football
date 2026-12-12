@@ -68,6 +68,12 @@
 
       '<div class="card" id="data"><div class="card-h"><h2>三、数据来源与更新机制</h2>' +
         '<span class="tiny muted">这一节决定了本站是否可持续</span></div>' +
+        '<div class="card-b"><div class="callout" id="law-port-box">' +
+          '<h4>当前预测数据端口：<span id="law-port-name">' +
+          ((global.JX.DS && global.JX.DS.portInfo) ? U.esc(global.JX.DS.portInfo().name) : '中国体彩网官方接口') +
+          '</span></h4>' +
+          '<p class="small mb0">可通过页面顶部「数据端口」选择器切换。各端口数据均由公开信息抓取或基线映射生成，' +
+          '仅供统计研究与多源对比，<b>不构成任何投注建议</b>。</p></div></div>' +
         '<div class="card-b flush"><table class="tbl"><thead><tr>' +
           '<th>数据源</th><th>字段</th><th>更新频率</th></tr></thead><tbody>' +
           data.sources.map(function (s) {
