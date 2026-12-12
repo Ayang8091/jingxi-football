@@ -2,7 +2,7 @@
    竞析 JINGXI · 多端口数据源切换测试（jsdom）
    --------------------------------------------------------------------------
    验证：
-     1) 9 个端口快照格式合法、可被 parsePayload 归一化；
+     1) 2 个真实端口快照格式合法、可被 parsePayload 归一化；
      2) DS.switchPort 切换后 state.source / currentPort / count 正确；
      3) 首页状态栏、赛事预测清单标题、页脚署名跟随端口变化；
      4) 导出图来源标注函数可用（Canvas 在 jsdom 下由 stub 捕获 fillText）。
@@ -24,7 +24,12 @@ function ok(name, cond, extra) {
 /* ---- 1. 快照格式校验 ---- */
 console.log('\n[1] 端口快照格式');
 var index = JSON.parse(fs.readFileSync(path.join(PORTS_DIR, 'index.json'), 'utf8'));
-ok('index.json 含 9 个端口', index.ports.length === 9, index.ports.length);
+ok('index.json 含 2 个真实端口', index.ports.length === 2, index.ports.length);
+/* 端口快照不得含 NaN（历史 bug：matchNum 为数字导致种子 NaN） */
+index.ports.forEach(function (p) {
+  var raw = fs.readFileSync(path.join(PORTS_DIR, p.id + '.json'), 'utf8');
+  ok(p.name + ' 无 NaN 数据', raw.indexOf('"NaN"') < 0);
+});
 index.ports.forEach(function (p) {
   var f = path.join(PORTS_DIR, p.id + '.json');
   var okFile = fs.existsSync(f);
@@ -82,7 +87,7 @@ function bootPage(portToSwitch) {
   var DS = w.JX && w.JX.DS;
   ok('DS 暴露 ports()', DS && typeof DS.ports === 'function');
   ok('DS 暴露 switchPort()', DS && typeof DS.switchPort === 'function');
-  ok('端口数 9', DS && DS.ports().length === 9, DS && DS.ports().length);
+  ok('端口数 2', DS && DS.ports().length === 2, DS && DS.ports().length);
 
   var r = await DS.switchPort('gozucai');
   ok('switchPort 成功', r.ok === true, JSON.stringify(r));

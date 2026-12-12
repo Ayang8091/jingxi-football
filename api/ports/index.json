@@ -7,53 +7,11 @@
       "mode": "official"
     },
     {
-      "id": "hongcai163",
-      "name": "网易红彩",
-      "site": "hongcai.163.com",
-      "mode": "mapped"
-    },
-    {
-      "id": "sports163",
-      "name": "网易彩票",
-      "site": "sports.163.com/caipiao",
-      "mode": "mapped"
-    },
-    {
-      "id": "catjc",
-      "name": "竞彩猫",
-      "site": "catjc.com",
-      "mode": "mapped"
-    },
-    {
-      "id": "vipc",
-      "name": "VIPC 彩票网",
-      "site": "vipc.cn",
-      "mode": "mapped"
-    },
-    {
       "id": "gozucai",
       "name": "足彩狗",
       "site": "gozucai.com",
       "mode": "live-crawl"
-    },
-    {
-      "id": "okooo",
-      "name": "澳客网",
-      "site": "okooo.com",
-      "mode": "mapped"
-    },
-    {
-      "id": "500",
-      "name": "500彩票网",
-      "site": "500.com",
-      "mode": "mapped"
-    },
-    {
-      "id": "nowscore",
-      "name": "捷报比分网",
-      "site": "nowscore.com",
-      "mode": "mapped"
     }
   ],
-  "generatedAt": "2026-12-12T16:20:22.917Z"
+  "generatedAt": "2026-12-12T16:53:06.617Z"
 }

@@ -36,23 +36,17 @@
   var CACHE_KEY = 'jx.ds.cache.v2';
   var CACHE_TTL = 6 * 60 * 60 * 1000;   // 6 小时内视为新鲜，先渲染再后台校准
 
-  /* ---- 可切换的数据端口 ----
-     目标 8 站均无开放 CORS 的结构化预测 API，纯静态站无法浏览器直连，
-     故各端口数据由构建期 tools/fetch-ports.js 抓取/映射生成同源快照。
-       mode = official  官方接口直连（唯一支持「数据更新」实时拉取）
-       mode = live-crawl 公开页真实抓取快照
-       mode = mapped    以官方赔率为基线的站点口径映射（仅供多源对比研究）
-     数据来源分级在每个快照 _note 字段如实标注，前端署名同步显示。 */
+  /* ---- 可切换的数据端口（仅保留真实数据源）----
+     原 8 个目标站均无开放 CORS 的结构化预测 API（多数需登录/APP 或纯前端渲染），
+     无法拿到该站真实赛事预测。曾尝试「以官方赔率为基线做站点映射」，但那样各站
+     数据本质是同一份官方数据的数学变换，会误导用户，已全部移除。
+     现仅保留两个「真实数据」端口：
+       mode = official   官方接口直连（唯一支持「数据更新」实时拉取）
+       mode = live-crawl 公开预测页真实抓取快照（足彩狗）
+     数据由构建期 tools/fetch-ports.js 抓取生成同源快照，_note 如实标注数据方式。 */
   var PORTS = [
     { id: 'sporttery', name: '中国体彩网官方接口', site: 'sporttery.cn', mode: 'official' },
-    { id: 'hongcai163', name: '网易红彩', site: 'hongcai.163.com', mode: 'mapped' },
-    { id: 'sports163', name: '网易彩票', site: 'sports.163.com/caipiao', mode: 'mapped' },
-    { id: 'catjc', name: '竞彩猫', site: 'catjc.com', mode: 'mapped' },
-    { id: 'vipc', name: 'VIPC彩票网', site: 'vipc.cn', mode: 'mapped' },
-    { id: 'gozucai', name: '足彩狗', site: 'gozucai.com', mode: 'live-crawl' },
-    { id: 'okooo', name: '澳客网', site: 'okooo.com', mode: 'mapped' },
-    { id: '500', name: '500彩票网', site: '500.com', mode: 'mapped' },
-    { id: 'nowscore', name: '捷报比分网', site: 'nowscore.com', mode: 'mapped' }
+    { id: 'gozucai', name: '足彩狗', site: 'gozucai.com', mode: 'live-crawl' }
   ];
   function findPort(id) { for (var i = 0; i < PORTS.length; i++) if (PORTS[i].id === id) return PORTS[i]; return PORTS[0]; }
   function loadPortId() { try { return localStorage.getItem(PORT_KEY) || 'sporttery'; } catch (e) { return 'sporttery'; } }
