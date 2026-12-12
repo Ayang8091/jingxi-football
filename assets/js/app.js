@@ -34,11 +34,11 @@
         '<div class="sb-left">' +
           '<span class="sb-dot"></span>' +
           '<span class="sb-txt" id="sb-txt">正在连接数据接口…</span>' +
-          '<select class="sb-port" id="jx-port" aria-label="切换预测数据端口" title="切换预测数据来源"></select>' +
           '<span class="sb-meta" id="sb-meta"></span>' +
           '<span class="sb-msg" id="sb-msg"></span>' +
         '</div>' +
         '<div class="sb-right">' +
+          '<a class="btn-feed" href="inbox.html">📷 截图投喂</a>' +
           '<button class="btn-refresh" id="jx-refresh" type="button">↻ 数据更新</button>' +
           '<a class="sb-link" href="compliance.html#data">数据来源</a>' +
         '</div>' +
@@ -93,7 +93,7 @@
           '</div>' +
         '</div>' +
         '<div class="foot-note">' +
-          '© 2026 竞析 JINGXI。数据来源：<span id="foot-src">中国体彩网官方接口</span>，可通过顶部端口选择器切换数据来源。' +
+          '© 2026 竞析 JINGXI。实时数据来源：中国体彩网官方接口；各网站赛果/预测截图由「截图投喂」数据池另行归档分析。' +
           '模型输出的概率是长期统计意义上的期望，不代表单场结果。历史表现不代表未来收益。' +
           '<br>监管提示：中国体育彩票竞彩足球由国家体育总局体育彩票管理中心统一管理，请在具备合法资质的彩票销售网点购买。未满 18 周岁禁止购彩。' +
         '</div>' +
@@ -105,51 +105,13 @@
     /* 绑定「数据更新」按钮 */
     var btn = U.byId('jx-refresh');
     if (btn) btn.addEventListener('click', onRefresh);
-    /* 绑定「数据端口」切换 */
-    var sel = U.byId('jx-port');
-    if (sel) sel.addEventListener('change', onPortChange);
-    fillPortOptions();
     renderStatus();
   }
 
-  /* 填充端口下拉（仅一次） */
-  function fillPortOptions() {
-    var sel = U.byId('jx-port');
-    if (!sel || sel.options.length) return;
-    var DSx = global.JX.DS;
-    if (!DSx || !DSx.ports) return;
-    var ports = DSx.ports();
-    ports.forEach(function (p) {
-      var o = document.createElement('option');
-      o.value = p.id;
-      o.textContent = p.name;
-      sel.appendChild(o);
-    });
-  }
-
-  /* 端口切换处理 */
-  function onPortChange(e) {
-    var DSx = global.JX.DS;
-    if (!DSx || !DSx.switchPort) return;
-    var id = e.target.value;
-    msg('正在切换数据端口…', '');
-    DSx.switchPort(id).then(function (r) {
-      if (r.ok) msg('已切换：' + r.source, '');
-      else msg('切换失败，已回退官方数据：' + (r.reason || ''), 'warn');
-    });
-  }
-
-  /* 当前数据来源名称（全站署名统一由此读取，跟随端口切换） */
-  function srcName() {
-    var DSx = global.JX.DS;
-    if (DSx && DSx.portInfo) return DSx.portInfo().name;
-    return '中国体彩网官方接口';
-  }
-  function srcSite() {
-    var DSx = global.JX.DS;
-    if (DSx && DSx.portInfo) return DSx.portInfo().site;
-    return 'sporttery.cn';
-  }
+  /* 当前数据来源名称（全站署名统一由此读取，固定为官方实时数据源；
+     各网站截图投喂数据在独立的「截图数据池」栏目展示，不混入实时赛程署名） */
+  function srcName() { return '中国体彩网官方接口'; }
+  function srcSite() { return 'sporttery.cn'; }
 
   /* -------------------------------------------------- 数据状态条渲染 / 更新 */
   function msg(text, cls) { lastMsg = { text: text || '', cls: cls || '' }; paintMsg(); }
@@ -171,8 +133,7 @@
       txt.textContent = st.progress || '正在更新数据…';
       meta.textContent = '';
     } else if (st.mode === 'live') {
-      var pinfo = DSx && DSx.portInfo ? DSx.portInfo() : { name: '官方数据' };
-      txt.textContent = '实时数据 · ' + pinfo.name;
+      txt.textContent = '实时数据 · ' + srcName();
       meta.textContent = '更新 ' + (st.fetchedAt || st.updatedAt || '—') + ' · 可分析 ' + st.count + ' 场';
     } else {
       txt.textContent = '演示数据';
@@ -188,12 +149,6 @@
           : '演示数据');
       pill.className = 'pill-live' + (st.mode === 'live' && !st.loading ? '' : ' pill-demo');
     }
-    /* 同步端口下拉选中态 */
-    var sel = U.byId('jx-port');
-    if (sel && st.currentPort && sel.value !== st.currentPort) sel.value = st.currentPort;
-    /* 页脚来源署名跟随端口 */
-    var fsrc = U.byId('foot-src');
-    if (fsrc) fsrc.textContent = srcName();
     paintMsg();
   }
 
@@ -354,10 +309,8 @@
 
     /* --- 实时数据模式下的口径说明 --- */
     var notice = isLive
-      ? '<div class="notice-strip"><div><b>当前数据端口：' + U.esc(srcName()) + '。</b>' +
-        '赛程、双方球队、联赛与各玩法赔率（胜平负 / 让球 / 总进球 / 比分 / 半全场）均来自该端口数据源，可在顶部选择器切换。' +
-        (global.JX.DS && global.JX.DS.portNote && global.JX.DS.portNote()
-          ? '<br><span class="tiny">' + U.esc(global.JX.DS.portNote()) + '</span>' : '') +
+      ? '<div class="notice-strip"><div><b>当前实时数据源：' + U.esc(srcName()) + '。</b>' +
+        '赛程、双方球队、联赛与各玩法赔率（胜平负 / 让球 / 总进球 / 比分 / 半全场）均来自中国体彩网官方公开接口。' +
         '模型由赔率反解 λ 后重算各玩法概率：胜平负、让球胜平负各取概率最高的 1 个方向，总进球、半全场各取 2 个，比分取 3 个，均按概率从高到低排列。' +
         '其中半全场因模型无法分解半场进程，概率取该玩法赔率去水后的隐含概率，已在条目中标注。' +
         '<a href="compliance.html#data">查看数据源说明 →</a></div></div>'
@@ -469,11 +422,36 @@
               '</div>' +
               '<p class="small muted mb0">模型每 30 天以全部历史推荐做一次校准复核；若 Brier 恶化超过 2% 即触发重训并回滚参数。全部指标公开。</p>' +
             '</div></div>' +
+          '<div class="card"><div class="card-h"><h3>截图数据池</h3><a class="tiny" href="inbox.html">进入投喂 →</a></div>' +
+            '<div class="card-b" id="inbox-slot"><p class="small muted mb0">各网站赛果/预测截图的人工作业池：本地 OCR 识别 → 人工复核 → 归档统计。加载中…</p></div></div>' +
           '<div class="callout c-warn"><h4>风险提示</h4>' +
             '<p class="small mb0">概率是长期期望，不是单场保证。本站曾出现连续 4 日负回报、单月 −2.8% 的记录，均已在<a href="records.html">战绩公示</a>中原样保留。任何以"必中""包赢"为卖点的网站，都是用结果掩盖概率。</p>' +
           '</div>' +
         '</div>' +
       '</div>';
+
+    /* 截图数据池统计：异步读 api/inbox/stats.json，仅展示已复核确认的归档数据 */
+    function renderInboxSlot() {
+      var slot = U.byId('inbox-slot');
+      if (!slot || typeof fetch !== 'function') return;
+      fetch('api/inbox/stats.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (s) {
+          if (!s) return;
+          var rate = s.accuracy && s.accuracy.rate != null ? (s.accuracy.rate * 100).toFixed(1) + '%' : '—';
+          var sites = Object.keys(s.bySite || {});
+          slot.innerHTML =
+            '<div class="mini-grid mb8">' +
+              mg('已归档', s.confirmed || 0) + mg('待复核', s.pendingReview || 0) +
+              mg('预测命中率', rate) +
+            '</div>' +
+            '<p class="small muted mb0">' +
+              (s.total ? '共投喂 ' + s.total + ' 张截图' + (sites.length ? '（' + sites.slice(0, 3).map(U.esc).join('、') + (sites.length > 3 ? ' 等' : '') + '）' : '') + '。' : '数据池暂无截图。') +
+              '各网站预测与赛果截图经 OCR 识别、人工复核确认后纳入统计，<b>与官方实时数据及昨日复盘完全隔离</b>。</p>';
+        })
+        .catch(function () { });
+    }
+    renderInboxSlot();
 
     /* 真实准确率逐场明细：赛前锁定推荐 vs 官方开奖彩果 */
     function realAccTable() {

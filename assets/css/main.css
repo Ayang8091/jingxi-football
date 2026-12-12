@@ -557,16 +557,6 @@ footer li { margin-bottom: 5px; }
 @keyframes sbdot { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
 .sb-txt { font-weight: 700; color: #eaf2fc; letter-spacing: .01em; }
 .statusbar.is-demo .sb-txt { color: #fff0d2; }
-/* 数据端口切换器：位置紧贴状态文案，布局不变 */
-.sb-port {
-  font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
-  color: #eaf2fc; background: rgba(255,255,255,.1);
-  border: 1px solid rgba(255,255,255,.24); border-radius: 6px;
-  padding: 2px 8px; max-width: 190px; outline: none;
-}
-.sb-port:hover { background: rgba(255,255,255,.18); }
-.sb-port option { color: #16263c; background: #fff; }
-.statusbar.is-demo .sb-port { color: #fff0d2; border-color: rgba(255,240,210,.3); }
 /* 来源标注小标签（赛事预测清单标题后） */
 .src-tag {
   font-size: 11px; font-weight: 500; color: #5b7fa8;

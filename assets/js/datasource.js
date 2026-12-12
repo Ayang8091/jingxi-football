@@ -31,26 +31,15 @@
   var API = 'https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry';
   var POOLS = 'hhad,had,ttg,crs,hafu';
   var SNAPSHOT_URL = 'api/snapshot.json';   // 站点内置官方数据快照（同源，随站点发布）
-  var PORT_KEY = 'jx.ds.port.v1';           // 当前选中的预测数据端口
-  var PORT_URL = 'api/ports/';              // 各端口快照目录（同源，随站点发布）
   var CACHE_KEY = 'jx.ds.cache.v2';
   var CACHE_TTL = 6 * 60 * 60 * 1000;   // 6 小时内视为新鲜，先渲染再后台校准
 
-  /* ---- 可切换的数据端口（仅保留真实数据源）----
-     原 8 个目标站均无开放 CORS 的结构化预测 API（多数需登录/APP 或纯前端渲染），
-     无法拿到该站真实赛事预测。曾尝试「以官方赔率为基线做站点映射」，但那样各站
-     数据本质是同一份官方数据的数学变换，会误导用户，已全部移除。
-     现仅保留两个「真实数据」端口：
-       mode = official   官方接口直连（唯一支持「数据更新」实时拉取）
-       mode = live-crawl 公开预测页真实抓取快照（足彩狗）
-     数据由构建期 tools/fetch-ports.js 抓取生成同源快照，_note 如实标注数据方式。 */
-  var PORTS = [
-    { id: 'sporttery', name: '中国体彩网官方接口', site: 'sporttery.cn', mode: 'official' },
-    { id: 'gozucai', name: '足彩狗', site: 'gozucai.com', mode: 'live-crawl' }
-  ];
-  function findPort(id) { for (var i = 0; i < PORTS.length; i++) if (PORTS[i].id === id) return PORTS[i]; return PORTS[0]; }
-  function loadPortId() { try { return localStorage.getItem(PORT_KEY) || 'sporttery'; } catch (e) { return 'sporttery'; } }
-  function savePortId(id) { try { localStorage.setItem(PORT_KEY, id); } catch (e) { } }
+  /* 实时数据源：仅中国体彩网官方接口（唯一开放 CORS 的真实 SP 数据源）。
+     原第三方端口（足彩狗等）因数据不完整已全部下线；各网站赛果/预测截图
+     改由独立数据池 api/inbox/ 人工投喂 → 本地 OCR → 归档分析，见 tools/inbox-*.js。
+     数据池与官方实时数据完全隔离，互不影响。 */
+  var SOURCE_NAME = '中国体彩网官方接口';
+  var SOURCE_SITE = 'sporttery.cn';
 
   /* ------------------------------------------------------------------ 状态 */
   var state = {
@@ -63,9 +52,7 @@
     progress: '',
     error: '',
     lastLatency: 0,
-    remoteUpdate: '',        // 接口返回的 lastUpdateTime
-    currentPort: 'sporttery',// 当前预测数据端口 id
-    portNote: ''             // 当前端口数据来源说明（如实标注） 
+    remoteUpdate: ''         // 接口返回的 lastUpdateTime
   };
   var listeners = [];
 
@@ -526,21 +513,6 @@
       });
   }
 
-  /* 端口快照：读取 api/ports/<id>.json，payload 与官方接口同构 */
-  function fetchPortSnapshot(id) {
-    if (typeof fetch !== 'function') return Promise.reject(new Error('不支持 fetch'));
-    return fetch(PORT_URL + id + '.json?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' })
-      .then(function (r) { if (!r.ok) throw new Error('端口快照不可用'); return r.json(); })
-      .then(function (j) {
-        if (!j || !j.payload) throw new Error('端口快照格式异常');
-        var p = parsePayload(j.payload);
-        p.snapshotAt = j.fetchedAt || j.remoteUpdate || '';
-        p.portNote = j._note || '';
-        p.portCrawl = !!j.crawl;
-        return p;
-      });
-  }
-
   function fetchRemote() {
     if (typeof fetch !== 'function') {
       return Promise.reject(new Error('当前运行环境不支持 fetch'));
@@ -597,28 +569,24 @@
     if (!D) return;
     D.matches = payload.matches;
     state.mode = 'live';
-    var port = findPort(opt.portId || state.currentPort);
-    state.currentPort = port.id;
-    state.source = port.name;
-    state.portNote = payload.portNote || (port.mode === 'official'
-      ? '数据来自中国体育彩票官方公开接口。' : opt.portNote || '');
+    state.source = SOURCE_NAME;
     state.count = payload.matches.length;
     state.remoteUpdate = payload.remoteUpdate || '';
     state.updatedAt = payload.snapshotAt || payload.remoteUpdate || nowStr();
     state.fetchedAt = nowStr();
-    if (opt.fromCache) state.source = port.name + '（本地缓存）';
+    if (opt.fromCache) state.source = SOURCE_NAME + '（本地缓存）';
     if (opt.fromSnapshot) {
-      state.source = port.name;
+      state.source = SOURCE_NAME;
       state.updatedAt = opt.snapshotAt || state.updatedAt;
     }
 
     D.meta.dataMode = 'live';
     D.meta.updatedAt = state.updatedAt;
-    D.meta.refreshNote = state.portNote || ('数据来自' + port.site + '，随站点发布。');
+    D.meta.refreshNote = '数据来自中国体育彩票官方公开接口，可通过顶部「数据更新」立即重新拉取。';
 
     /* 联赛看板：真实数据不足以支撑 xG 类指标，改为覆盖度说明 */
-    D.meta.liveNotice = '当前数据端口：' + port.name + '（' + port.site + '）。' +
-      '赛事、赔率、玩法 SP 为该端口数据；球队基本面（xG、伤停、交锋、亚指水位）本模型不提供，相关模块已自动降级并标注。';
+    D.meta.liveNotice = '当前实时数据源：' + SOURCE_NAME + '（' + SOURCE_SITE + '）。' +
+      '赛事、赔率、玩法 SP 均为官方真实数据；球队基本面（xG、伤停、交锋、亚指水位）本模型不提供，相关模块已自动降级并标注。';
 
     if (global.JX && global.JX.clearModelCache) global.JX.clearModelCache();
     emit();
@@ -717,12 +685,6 @@
     D.meta.demoUpdatedAt = D.meta.updatedAt;
     state.count = (D.matches || []).length;
 
-    /* 恢复上次选中的端口；非官方端口直接加载其快照 */
-    state.currentPort = loadPortId();
-    if (state.currentPort !== 'sporttery') {
-      return DS.switchPort(state.currentPort);
-    }
-
     var c = loadCache();
     if (c && Date.now() - c.t < CACHE_TTL) {
       state.progress = '加载本地缓存…';
@@ -735,50 +697,6 @@
     return DS.refresh().then(function (r) {
       if (!r.ok && !c && state.mode !== 'live') revertToDemo('');
       return r;
-    });
-  };
-
-  /* 端口列表（供前端渲染切换 UI） */
-  DS.ports = function () { return PORTS.slice(); };
-  DS.portInfo = function () {
-    return findPort(state.currentPort);
-  };
-  DS.portNote = function () { return state.portNote || ''; };
-
-  /* 切换端口：加载对应同源快照 → 归一化 → 全站联动重算 */
-  DS.switchPort = function (id) {
-    var port = findPort(id);
-    if (state.loading) return Promise.resolve({ ok: false, reason: 'busy' });
-    /* 官方端口：走既有实时刷新链路 */
-    if (port.mode === 'official') {
-      state.currentPort = 'sporttery';
-      savePortId('sporttery');
-      emit();
-      return DS.refresh();
-    }
-    state.loading = true; state.error = ''; state.progress = '正在切换至 ' + port.name + '…';
-    emit();
-    state.currentPort = port.id;
-    savePortId(port.id);
-    return fetchPortSnapshot(port.id).then(function (payload) {
-      state.progress = '正在按 ' + port.name + ' 口径重算…';
-      emit();
-      apply(payload, { portId: port.id, portNote: payload.portNote });
-      state.loading = false; state.progress = '';
-      emit();
-      return { ok: true, count: payload.matches.length, port: port.id, source: port.name };
-    }).catch(function (err) {
-      /* 快照缺失时回退官方 */
-      state.currentPort = 'sporttery'; savePortId('sporttery');
-      state.loading = false; state.progress = ''; state.error = err.message;
-      emit();
-      return fetchSnapshot().then(function (payload) {
-        apply(payload, { fromSnapshot: true, portId: 'sporttery' });
-        return { ok: false, reason: err.message, fallback: 'sporttery' };
-      }).catch(function (e2) {
-        revertToDemo(err.message);
-        return { ok: false, reason: e2.message };
-      });
     });
   };
 

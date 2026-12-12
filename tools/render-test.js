@@ -32,6 +32,13 @@ var PAGES = [
 ];
 
 var apiPayload = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+/* 截图数据池统计夹具：验证首页卡片能读出归档数与命中率 */
+var INBOX_STATS = {
+  total: 3, confirmed: 3, pendingReview: 1, failed: 0,
+  bySite: { '中国体彩网': 2, '500彩票网': 1 },
+  accuracy: { judged: 3, hit: 2, rate: 0.667 },
+  ocrQuality: { avgUncertainRatio: 0.12 }
+};
 
 function run(page, mode) {
   return new Promise(function (resolve) {
@@ -54,11 +61,13 @@ function run(page, mode) {
     if (mode === 'live') {
       /* 模拟官方接口：返回夹具，并记录调用次数 */
       w.__calls = 0;
-      w.fetch = function () {
+      w.fetch = function (url) {
         w.__calls++;
         return Promise.resolve({
           ok: true, status: 200,
-          json: function () { return Promise.resolve(apiPayload); }
+          json: function () {
+            return Promise.resolve(String(url).indexOf('inbox/stats') > -1 ? INBOX_STATS : apiPayload);
+          }
         });
       };
       /* 每次都视为无缓存，确保走网络分支 */
@@ -103,11 +112,22 @@ function run(page, mode) {
       var btnOk = !!w.document.getElementById('jx-refresh');
       var modeTxt = w.document.getElementById('sb-txt') ? w.document.getElementById('sb-txt').textContent : '';
 
-      var ok = errors.length === 0 && len >= page.min && missing.length === 0 && navOk && footOk && barOk && btnOk;
+      /* 首页 live：截图数据池卡片必须已异步填入归档数与命中率 */
+      var inboxOk = true, inboxTxt = '';
+      if (page.key === 'home' && mode === 'live') {
+        var slot = w.document.getElementById('inbox-slot');
+        inboxTxt = slot ? slot.textContent.replace(/\s+/g, ' ').trim() : '';
+        inboxOk = inboxTxt.indexOf('已归档') > -1 && inboxTxt.indexOf('66.7%') > -1 &&
+          inboxTxt.indexOf('共投喂 3 张截图') > -1;
+      }
+
+      var ok = errors.length === 0 && len >= page.min && missing.length === 0 &&
+        navOk && footOk && barOk && btnOk && inboxOk;
 
       resolve({
         ok: ok, page: page, mode: mode, len: len, missing: missing, errors: errors,
         navOk: navOk, navCount: navCount, footOk: footOk, barOk: barOk, btnOk: btnOk,
+        inboxOk: inboxOk, inboxTxt: inboxTxt,
         modeTxt: modeTxt, text: text.replace(/\s+/g, ' ').slice(0, 130),
         calls: w.__calls || 0
       });
@@ -130,6 +150,8 @@ function run(page, mode) {
         '   状态条 ' + (r.barOk ? '有' : '缺') + (r.btnOk ? '/按钮有' : '/按钮缺') +
         (mode === 'live' ? '   接口调用 ' + r.calls + ' 次' : ''));
       console.log('    状态文案: ' + r.modeTxt);
+      if (PAGES[i].key === 'home' && mode === 'live')
+        console.log('    截图数据池卡片: ' + (r.inboxOk ? '✔ ' : '✘ ') + r.inboxTxt.slice(0, 80));
       if (r.missing.length) console.log('    缺失关键区块: ' + r.missing.join('、'));
       if (r.errors.length) console.log('    错误: ' + r.errors.join(' | '));
       if (!r.ok || process.env.VERBOSE) console.log('    摘要: ' + r.text + '…');

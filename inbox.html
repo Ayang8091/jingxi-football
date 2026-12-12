@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>截图投喂数据池 · 各网站赛果/预测截图识别归档 | 竞析 JINGXI</title>
+<meta name="description" content="人工上传各大网站赛果或预测截图，本地 OCR 自动识别赛事/预测/赛果，人工复核后归档到独立数据池并统计分析。与官方实时数据及昨日复盘完全隔离。">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="assets/css/main.css?v=2026121303">
+<style>
+.inbox-wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+.ib-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.ib-head h1{font-size:24px;margin:0;color:var(--brand-ink)}
+.ib-head p{margin:0;color:var(--ink-3);font-size:13px}
+.ib-badge{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--accent-soft);color:var(--warn);border:1px solid #e7c98a}
+.ib-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);margin-bottom:16px}
+.ib-card>h2{font-size:15px;margin:0;padding:13px 18px;border-bottom:1px solid var(--line);color:var(--brand-ink)}
+.ib-bd{padding:18px}
+.ib-note{font-size:12px;color:var(--ink-2);background:var(--panel-2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:0 6px 6px 0;margin-bottom:14px;line-height:1.8}
+.ib-note code{font-family:var(--mono);background:#eef2f7;padding:1px 6px;border-radius:4px;font-size:11px}
+.ib-form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ib-form select,.ib-form input[type=file]{font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line-2);border-radius:6px;background:#fff;color:var(--ink)}
+.ib-btn{font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:8px 16px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(180deg,var(--brand-2),var(--brand));color:#fff}
+.ib-btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line-2)}
+.ib-btn.warn{background:linear-gradient(180deg,#e0b969,#c8952c);color:#3d2a06}
+.ib-btn:disabled{opacity:.55;cursor:not-allowed}
+.ib-status{font-size:12px;color:var(--ink-3);margin-top:10px;min-height:18px}
+.ib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ib-item{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--panel-2)}
+.ib-item .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ib-thumb{width:44px;height:44px;object-fit:cover;border-radius:5px;border:1px solid var(--line);background:#eee;flex:none}
+.ib-item .meta{flex:1;min-width:0}
+.ib-item .fn{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib-item .sub{font-size:11px;color:var(--ink-3)}
+.tag{font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600;white-space:nowrap}
+.t-ok{background:var(--lose-soft);color:var(--lose)}
+.t-review{background:var(--warn-soft);color:var(--warn)}
+.t-fail{background:var(--win-soft);color:var(--win)}
+.t-recog{background:#eaf1fd;color:var(--draw)}
+.ib-fields{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;font-size:12px;margin:8px 0}
+.ib-fields b{color:var(--ink-3);font-weight:500}
+.ib-actions{display:flex;gap:6px;margin-top:8px}
+.ib-actions .ib-btn{padding:4px 10px;font-size:11.5px}
+.ib-review{background:#fff;border:1px dashed var(--line-2);border-radius:6px;padding:10px;margin-top:8px;display:none}
+.ib-review.on{display:block}
+.ib-review .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ib-review label{font-size:11px;color:var(--ink-3);display:flex;flex-direction:column;gap:2px;flex:1;min-width:90px}
+.ib-review input{font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line-2);border-radius:5px;width:100%}
+.ib-why{font-size:11px;color:var(--warn);background:var(--warn-soft);padding:5px 8px;border-radius:4px;margin-bottom:8px}
+.ib-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.ib-kpi{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel-2)}
+.ib-kpi b{font-size:26px;color:var(--brand);display:block;line-height:1.2}
+.ib-kpi span{font-size:12px;color:var(--ink-3)}
+.ib-dist{font-size:12px;color:var(--ink-2);margin-top:10px}
+.ib-dist .bar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:3px 0 8px}
+.ib-dist .bar i{display:block;height:100%;background:var(--brand-2)}
+.ib-empty{text-align:center;color:var(--ink-3);font-size:13px;padding:28px 10px}
+</style>
+</head>
+<body>
+<main class="inbox-wrap">
+  <div class="ib-head">
+    <div>
+      <h1>截图投喂数据池</h1>
+      <p>人工上传各网站赛果/预测截图 → 本地 OCR 识别 → 人工复核 → 归档 → 统计分析</p>
+    </div>
+    <span class="ib-badge" id="ib-mode">检测运行模式…</span>
+  </div>
+
+  <div class="ib-card">
+    <h2>① 上传截图</h2>
+    <div class="ib-bd">
+      <div class="ib-note" id="ib-upload-note">
+        选择来源网站，批量选择截图上传。本地服务器模式下会自动落盘并触发 OCR；纯静态托管下仅支持查看已归档结果。
+      </div>
+      <div class="ib-form">
+        <select id="ib-site">
+          <option>网易红彩</option><option>网易彩票</option><option>竞彩猫</option>
+          <option>VIPC彩票网</option><option>澳客网</option><option>500彩票网</option>
+          <option>捷报比分网</option><option>足彩狗</option><option>其他</option>
+        </select>
+        <input type="file" id="ib-files" accept="image/*" multiple>
+        <button class="ib-btn" id="ib-upload">上传并识别</button>
+        <button class="ib-btn ghost" id="ib-refresh">刷新数据池</button>
+      </div>
+      <div class="ib-status" id="ib-status"></div>
+    </div>
+  </div>
+
+  <div class="ib-card">
+    <h2>② 数据池 · 识别结果与人工复核</h2>
+    <div class="ib-bd"><div class="ib-grid" id="ib-list"><div class="ib-empty">加载中…</div></div></div>
+  </div>
+
+  <div class="ib-card">
+    <h2>③ 统计分析（仅计入人工复核确认的数据）</h2>
+    <div class="ib-bd">
+      <div class="ib-stats" id="ib-kpis"></div>
+      <div class="ib-dist" id="ib-dist" style="margin-top:16px"></div>
+    </div>
+  </div>
+</main>
+<script src="assets/js/pages-inbox.js?v=2026121303"></script>
+</body>
+</html>

@@ -72,7 +72,7 @@
     var sig = null;
     function signature() {
       var s = DS.state();
-      return [s.mode, s.count, s.fetchedAt, s.currentPort || '', s.loading ? 1 : 0].join('|');
+      return [s.mode, s.count, s.fetchedAt, s.loading ? 1 : 0].join('|');
     }
 
     DS.on(function () {
