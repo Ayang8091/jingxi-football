@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-12T18:38:13.530Z",
-  "total": 2,
+  "generatedAt": "2026-12-12T18:51:52.967Z",
+  "total": 1,
   "byStatus": {
-    "review": 2
+    "review": 1
   },
   "confirmed": 0,
-  "pendingReview": 2,
+  "pendingReview": 1,
   "failed": 0,
   "bySite": {},
   "byLeague": {},
@@ -15,7 +15,7 @@
     "rate": null
   },
   "ocrQuality": {
-    "samples": 2,
+    "samples": 1,
     "avgUncertainRatio": 1,
     "note": "Vision OCR 的 confidence 恒为 0.5，此处 uncertainRatio = 存在不同次选文本的行占比；越高越需人工复核。"
   },
