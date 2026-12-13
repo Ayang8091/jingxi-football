@@ -21,7 +21,7 @@
   var PLAYS = S.PLAYS;
   var PLAY_OFFICIAL = { '胜平负': 'hasHad', '让球胜平负': 'hasHhad', '总进球': 'hasTtg', '半全场': 'hasHafu', '比分': 'hasCrs' };
 
-  var state = { date: '', doc: null, dates: [], loaded: false, dirty: 0, msg: '', msgCls: '' };
+  var state = { date: '', doc: null, dates: [], loaded: false, dirty: 0, recognizing: false, msg: '', msgCls: '' };
 
   function bjDate(d) {
     d = d || new Date();
@@ -143,8 +143,9 @@
   function emptyCard() {
     return '<div class="wrap"><div class="card"><div class="card-h"><h3>① 投喂截图</h3></div>' +
       '<div class="card-b">' + dropZone() +
-      '<div class="shot-note mt16 mb0">还没有生成任何清单。识读流程：把当天的整张截图交给我 → 我逐场读出' +
-      '<b>中文队名 + 数字编号</b>并与官方赛程对位 → 写入 <code>api/inbox/shot-&lt;日期&gt;.json</code> → 回到本页核准。</div>' +
+      '<div class="shot-note mt16 mb0">还没有任何清单。直接把当天的整张截图选（拖）进来即可：' +
+      '云视觉模型会逐段读出<b>中文队名 + 数字编号 + 预测胶囊</b>，按官方赛程对位后落在下面的核准表里，' +
+      '你核对无误按「确认并联动」，串关模拟就能用它重新搭配。</div>' +
       '</div></div></div>';
   }
 
@@ -167,7 +168,8 @@
       dropZone() +
       '<div class="shot-note mt16">识读口径：截图里有的玩法<b>照搬</b>（一格两个结果就留两个，不压缩成「概率最高一条」）；' +
       '截图没给的玩法<b>留空不补</b>；值里带「让」字归<b>让球胜平负</b>，不带归标准胜平负；' +
-      '截图没有赔率，<b>赔率一律取官方 SP</b>。识读后先落为草稿，下面是核准表格。</div>' +
+      '截图没有赔率，<b>赔率一律取官方 SP</b>。识读走云视觉模型（本地 OCR 读不出彩色胶囊里的小字），' +
+      '结果先落为草稿，下面是核准表格。</div>' +
       '</div></div></div>';
   }
 
@@ -401,20 +403,149 @@
     flash('已导出 shot-' + d.date + '.json（含当前修改与状态）。把它发给我，我提交进仓库后所有人可见。', 'ok');
   }
 
+  /* --------------------------------------------------------------- 真识读
+     上传 → 云视觉模型逐段识读 → 与官方赛程按「编号 + 主客队」对齐 → 落为草稿。
+     失败不静默：把云服务返回的 code 翻成人话显示在投喂区。 */
   function onFile(f) {
     if (!f) return;
-    var box = U.byId('shot-prev-wrap'), img = U.byId('shot-prev'), msg = U.byId('shot-up-msg');
     if (!/^image\//.test(f.type)) { flash('只支持图片文件。', 'err'); return; }
-    try {
-      img.src = URL.createObjectURL(f);
-      box.hidden = false;
-    } catch (e) { }
-    if (msg) {
-      msg.className = 'shot-up-msg on';
-      msg.innerHTML = '已读入 <b>' + U.esc(f.name) + '</b>（' + Math.round(f.size / 1024) + ' KB，本机预览）。' +
-        '识读在后台完成：<b>把这张图发到对话里</b>，我逐场读出中文队名 + 数字编号并与官方赛程对位，' +
-        '写入清单后点上方「刷新清单」即可看到结果。';
+    var box = U.byId('shot-prev-wrap'), img = U.byId('shot-prev');
+    try { img.src = URL.createObjectURL(f); box.hidden = false; } catch (e) { }
+    if (!JX.cloud) { flash('云识读模块未加载（cloud.js），无法识别。', 'err'); return; }
+
+    state.recognizing = true;
+    state.msg = '';
+    progress('正在准备识读引擎…', 0);
+    JX.cloud.recognize(f, function (text, pct) { progress(text, pct); })
+      .then(function (recog) {
+        var doc = buildDocFrom(recog);
+        state.recognizing = false;
+        if (!doc.rows.length) {
+          progress('没读到任何一场：确认这张图是竞彩预测截图，或换一张更清晰的。', 100, true);
+          return;
+        }
+        state.dates = (state.dates.indexOf(doc.date) < 0 ? [doc.date].concat(state.dates) : state.dates);
+        state.date = doc.date;
+        state.doc = S.saveRows(doc.date, S.snapshotRows(doc)) || doc;
+        state.doc = S.setStatus(doc.date, 'draft');
+        state.dirty = 0;
+        state.msg = '识读完成：' + doc.rows.length + ' 场，匹配官方 ' + doc.matchedCount +
+          ' 场。请逐场核对，确认无误后按「确认并联动」。';
+        state.msgCls = 'ok';
+        render();
+      })
+      .catch(function (e) {
+        state.recognizing = false;
+        var msg = JX.cloud.explain(e);
+        progress('识读失败：' + msg, 100, true);
+      });
+  }
+
+  function progress(text, pct, isErr) {
+    var el = U.byId('shot-up-msg');
+    if (!el) return;
+    el.className = 'shot-up-msg on';
+    el.innerHTML = '<b style="color:' + (isErr ? 'var(--win)' : 'var(--brand)') + '">' +
+      U.esc(text) + '</b>' +
+      (pct > 0 && pct < 100 ? '<div class="shot-bar"><i style="width:' + pct + '%"></i></div>' : '');
+  }
+
+  /* 识别结果 → 清单文档（与官方赛程双向对齐） */
+  function buildDocFrom(recog) {
+    var ms = (D && D.matches) || [];
+    function digits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+    function findOff(no) {
+      for (var i = 0; i < ms.length; i++) {
+        if (digits(ms[i].no).slice(-3) === no) return ms[i];
+      }
+      return null;
     }
+    function sameName(official, given) {
+      if (!official || !given) return false;
+      var a = String(official), b = String(given);
+      return a === b || a.indexOf(b) > -1 || b.indexOf(a) > -1;
+    }
+    var rows = [];
+    recog.rows.forEach(function (r) {
+      var no = ('00' + digits(r.no)).slice(-3);
+      var off = findOff(no);
+      var okName = off && sameName(off.home && (off.home.short || off.home.name), r.home) &&
+        sameName(off.away && (off.away.short || off.away.name), r.away);
+      rows.push({
+        no: no,
+        matchNum: off ? off.no : ('周日' + no),
+        matchId: off ? off.matchId : null,
+        league: (off && off.league) || r.league || '',
+        time: (off && off.kickoff) || r.time || '',
+        home: (off && (off.home.short || off.home.name)) || r.home || '',
+        away: (off && (off.away.short || off.away.name)) || r.away || '',
+        picks: normPicks(r.picks),
+        matched: !!(off && (okName || !r.home)),
+        nameMatched: !!okName,
+        official: off ? {
+          hasHad: !!(off._raw && off._raw.had && off._raw.had.h),
+          hasHhad: !!(off._raw && off._raw.hhad && off._raw.hhad.h),
+          hasTtg: !!(off._raw && off._raw.ttg && off._raw.ttg.s0),
+          hasCrs: !!(off._raw && off._raw.crs && Object.keys(off._raw.crs).length),
+          hasHafu: !!(off._raw && off._raw.hafu && Object.keys(off._raw.hafu).length)
+        } : null,
+        edited: false,
+        note: off ? '' : '官方赛程里没有这个编号'
+      });
+    });
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(recog.date || '') ? recog.date
+      : ((rows[0] && (ms.filter(function (m) {
+        return digits(m.no).slice(-3) === rows[0].no;
+      })[0] || {}).businessDate) || bjDate());
+    return {
+      date: date, status: 'draft', source: 'cloud-vision',
+      createdAt: new Date().toISOString(), confirmedAt: null,
+      rowCount: rows.length,
+      matchedCount: rows.filter(function (r) { return r.matched !== false; }).length,
+      plays: PLAYS, rows: rows
+    };
+  }
+
+  /* 值规范化 + 按「让」字归位 */
+  function normPicks(src) {
+    var out = {};
+    Object.keys(src || {}).forEach(function (play) {
+      var list = src[play];
+      if (!Array.isArray(list)) list = S.parsePicks(list);
+      list.forEach(function (raw) {
+        var val = normSel(play, raw);
+        if (!val) return;
+        var target = S.playOfValue(val) || play;
+        if (PLAYS.indexOf(target) < 0) target = play;
+        var arr = out[target] || (out[target] = []);
+        if (arr.indexOf(val) < 0) arr.push(val);
+      });
+    });
+    return out;
+  }
+
+  function normSel(play, raw) {
+    var s = String(raw == null ? '' : raw).trim().replace(/[，、／]/g, '/');
+    if (play === '胜平负') {
+      if (/^(胜|主胜)$/.test(s)) return '主胜';
+      if (/^(平|平局)$/.test(s)) return '平局';
+      if (/^(负|客胜)$/.test(s)) return '客胜';
+    }
+    if (play === '让球胜平负') {
+      if (/^让?胜$/.test(s)) return '让胜';
+      if (/^让?平$/.test(s)) return '让平';
+      if (/^让?负$/.test(s)) return '让负';
+    }
+    if (play === '总进球') {
+      var m = /^(\d{1,2})\s*球?\+?$/.exec(s);
+      if (m) return (+m[1] >= 7 ? '7+球' : (+m[1]) + '球');
+    }
+    if (play === '半全场' && /^[胜平负]{2}$/.test(s)) return s;
+    if (play === '比分') {
+      var c = /^(\d+)\s*[:：]\s*(\d+)$/.exec(s);
+      if (c) return (+c[1]) + ':' + (+c[2]);
+    }
+    return s;
   }
 
   function flash(text, cls) {
@@ -427,6 +558,9 @@
       box.style.display = '';
     }
   }
+
+  /* 测试/调试用：把「云模型识读结果」走一遍官方对位与值规范化（不依赖浏览器解码图片） */
+  JX.shotBuildDoc = function (recog) { return buildDocFrom(recog); };
 
   JX.renderShot = function () {
     if (!state.loaded) { render(); loadAll(); return; }

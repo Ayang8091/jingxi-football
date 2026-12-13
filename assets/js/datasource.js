@@ -30,7 +30,7 @@
 
   var API = 'https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry';
   var POOLS = 'hhad,had,ttg,crs,hafu';
-  var SNAPSHOT_URL = 'api/snapshot.json';   // 站点内置官方数据快照（同源，随站点发布）
+  var SNAPSHOT_URL = (global.JX_BASE || '') + 'api/snapshot.json';   // 站点内置官方数据快照（同源，随站点发布）
   var CACHE_KEY = 'jx.ds.cache.v2';
   var CACHE_TTL = 6 * 60 * 60 * 1000;   // 6 小时内视为新鲜，先渲染再后台校准
 

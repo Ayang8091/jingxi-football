@@ -111,6 +111,41 @@ setTimeout(function () {
     assert.strictEqual(w1.document.querySelector('[data-pk="001|让球胜平负"]').value, '');
   });
 
+  /* --- 云识读结果 → 官方对位 + 值规范化（模型输出的脏值在这里被收敛） --- */
+  ok('云识读结果按编号+主客队对齐官方，并规范化脏值', function () {
+    /* 用清单里的真实官方队名做骨架，保证能对上 */
+    w1.JX_DATA.matches = SHOT.rows.slice(0, 3).map(function (r, i) {
+      return {
+        no: r.matchNum, matchId: r.matchId, businessDate: SHOT.date, kickoff: r.time, league: r.league,
+        home: { name: r.home, short: r.home }, away: { name: r.away, short: r.away },
+        _raw: { had: { h: 2.1, d: 3.2, a: 3.6 }, hhad: { h: 1.9, d: 3.4, a: 3.9 },
+          ttg: { s0: 9, s1: 5, s2: 3.6, s3: 3.8, s4: 5, s5: 8, s6: 12, s7: 20 },
+          crs: { s01s01: 6.5 }, hafu: { hh: 3.4 } }
+      };
+    });
+    var recog = {
+      date: SHOT.date,
+      rows: [
+        { no: '1', league: '日职', time: '13:00', home: SHOT.rows[0].home, away: SHOT.rows[0].away,
+          picks: { '胜平负': ['胜', '平'], '总进球': ['2球', '3球'], '比分': ['1:1'] } },
+        { no: '002', league: '日乙', time: '13:00', home: SHOT.rows[1].home, away: SHOT.rows[1].away,
+          picks: { '胜平负': ['让平'], '总进球': ['3'] } }
+      ]
+    };
+    var doc = w1.JX.shotBuildDoc(recog);
+    assert.strictEqual(doc.date, SHOT.date, '日期取自识读结果');
+    assert.strictEqual(doc.rows[0].no, '001', '编号应补齐三位，实际 ' + doc.rows[0].no);
+    /* 跨 realm 的数组原型不同，用 JSON 比较 */
+    assert.strictEqual(JSON.stringify(doc.rows[0].picks['胜平负']), JSON.stringify(['主胜', '平局']), '胜/平 应规范成 主胜/平局');
+    assert.strictEqual(JSON.stringify(doc.rows[0].picks['总进球']), JSON.stringify(['2球', '3球']));
+    assert.strictEqual(JSON.stringify(doc.rows[1].picks['让球胜平负']), JSON.stringify(['让平']), '带「让」字应归让球玩法');
+    assert.ok(!doc.rows[1].picks['胜平负'], '让平不应留在标准胜平负');
+    assert.strictEqual(JSON.stringify(doc.rows[1].picks['总进球']), JSON.stringify(['3球']), '裸数字 3 应规范成 3球');
+    assert.strictEqual(doc.rows[0].matched, true, '应匹配到官方场次');
+    assert.strictEqual(doc.rows[0].nameMatched, true, '主客队应一致');
+    assert.strictEqual(doc.matchedCount, 2);
+  });
+
   ok('官方赔率作为提示带出（截图没有赔率）', function () {
     /* 演示数据里没有这场官方比赛时不出提示，有则必须是「官方 SP：」 */
     var cell = w1.document.querySelector('[data-pk="001|胜平负"]');

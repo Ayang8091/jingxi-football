@@ -24,8 +24,9 @@
   var JX = global.JX = global.JX || {};
 
   var OVR_KEY = 'jx.shot.v1';
-  var IDX_URL = 'api/inbox/shots.json';
-  var DOC_URL = 'api/inbox/shot-';
+  var BASE = (global.JX_BASE || '');
+  var IDX_URL = BASE + 'api/inbox/shots.json';
+  var DOC_URL = BASE + 'api/inbox/shot-';
 
   /* 五种玩法固定顺序（与官方「赛事预测清单」一致） */
   var PLAYS = ['胜平负', '让球胜平负', '总进球', '半全场', '比分'];
@@ -109,6 +110,14 @@
     if (docs[date]) return Promise.resolve(docs[date]);
     return getJSON(DOC_URL + date + '.json').then(function (j) {
       var d = normalize(j);
+      /* 没有随站点发布的文件基线：用本机（云端识读后）的草稿兜底，
+         否则刷新一次刚识读的清单就"消失"了。 */
+      if (!d) {
+        var o = overrideAll()[date];
+        if (o && Array.isArray(o.rows) && o.rows.length) {
+          d = normalize({ date: date, status: 'draft', source: 'cloud-vision', rows: JSON.parse(JSON.stringify(o.rows)) });
+        }
+      }
       if (!d) return null;
       docs[date] = applyLocal(d);
       return docs[date];
@@ -147,6 +156,10 @@
     all[date] = o;
     saveOverrideAll(all);
     var d = docs[date];
+    if (!d && o.rows) {
+      d = normalize({ date: date, status: 'draft', source: 'cloud-vision', rows: JSON.parse(JSON.stringify(o.rows)) });
+      docs[date] = d;
+    }
     if (d) {
       if (o.rows) d.rows = applyLocal(normalize(JSON.parse(JSON.stringify(d)))).rows;
       d.status = o.status;

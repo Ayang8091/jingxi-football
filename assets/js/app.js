@@ -876,7 +876,7 @@
     /* 异步加载真实准确率数据（赛前锁定 + 官方开奖），成功则优先展示真实验证 */
     if (typeof fetch === 'function') {
       /* 云端流水线健康状态：只读展示，失败不影响主流程 */
-      fetch('api/health.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      fetch((window.JX_BASE || '') + 'api/health.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (h) {
         if (h && h.checks) {
@@ -886,7 +886,7 @@
         }
       }).catch(function () { /* 无健康数据：不展示状态条 */ });
 
-      fetch('api/accuracy.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      fetch((window.JX_BASE || '') + 'api/accuracy.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (doc) {
         if (doc && doc.total && doc.matches && doc.matches.length) {

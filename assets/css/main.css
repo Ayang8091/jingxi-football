@@ -601,6 +601,22 @@ footer li { margin-bottom: 5px; }
 .btn-refresh:active { transform: translateY(0); }
 .btn-refresh[disabled] { opacity: .6; cursor: progress; transform: none; }
 .statusbar.is-demo .btn-refresh { background: linear-gradient(180deg, #fff0d2, #f0c97e); }
+/* 状态条右侧「截图预测清单」入口：与左侧「中国体彩网官方接口」同字号同字重同色 */
+.btn-feed {
+  font-family: inherit;
+  font-size: 12.5px;          /* = .statusbar / .sb-txt 字号 */
+  font-weight: 700;           /* = .sb-txt 字重 */
+  color: #eaf2fc;             /* = .sb-txt 字色 */
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 12px; border-radius: 7px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.22);
+  line-height: 1.2;
+}
+.btn-feed:hover { background: rgba(255,255,255,.22); color: #fff; }
+.statusbar.is-demo .btn-feed { color: #fff0d2; border-color: rgba(240,189,106,.42); background: rgba(240,189,106,.14); }
+
 .sb-link { color: #a9c0dd; font-size: 11.5px; text-decoration: underline; }
 .sb-link:hover { color: #eaf2fc; }
 
@@ -846,3 +862,7 @@ input[type="checkbox"][data-leg] {
 }
 .shot-acts .spacer { flex: 1; }
 .shot-acts code, .shot-note code { font-family: var(--mono); background: #eef2f7; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+
+/* 识读进度条（截图预测清单） */
+.shot-bar { height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.shot-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--brand-2), var(--accent)); transition: width .25s; }

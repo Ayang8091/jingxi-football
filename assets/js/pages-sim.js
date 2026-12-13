@@ -1605,12 +1605,12 @@
     if (state.day === 'review') renderSim();
   };
   if (typeof fetch === 'function') {
-    fetch('api/sim-review.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    fetch((global.JX_BASE || '') + 'api/sim-review.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (doc) {
       if (doc && doc.businessDate) { simReview = doc; if (state.day === 'review') renderSim(); }
     }).catch(function () { /* 无复盘数据：昨日复盘保持空态 */ });
-    fetch('api/sim-compare-history.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    fetch((global.JX_BASE || '') + 'api/sim-compare-history.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (doc) {
       if (doc && Array.isArray(doc.rows)) { compareHist = doc; if (state.day === 'review') renderSim(); }
