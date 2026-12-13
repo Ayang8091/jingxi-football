@@ -55,6 +55,94 @@
     return bjDate(new Date(d.getTime() - 24 * 3600 * 1000));
   }
 
+  /* ======================================================= 截图预测清单数据源
+     「官方推荐」是默认线，完全不受影响；「截图预测清单」是另一条独立数据线：
+       · 只读 api/inbox/shot-<日期>.json，且必须人工核准 + 确认（status=confirmed）；
+       · 草稿（draft）一律不联动，页面上明确提示去核准；
+       · 腿池 = 截图给出的结果（给了几个就是几个），赔率仍取官方 SP。 */
+  var shotState = { date: '', doc: null, tried: false, loading: false };
+
+  function dayDate(k) {
+    var off = { today: 0, tomorrow: 1, after: 2, yesterday: -1 }[k];
+    if (off === undefined) return bjDate();
+    return bjDate(new Date(Date.now() + off * 24 * 3600 * 1000));
+  }
+
+  function shotActive() {
+    return state.src === 'shot' && state.day !== 'review' &&
+      !!shotState.doc && shotState.doc.status === 'confirmed';
+  }
+
+  var shotIdx = { byId: {}, byNo: {} };
+  function indexShot(doc) {
+    shotIdx = { byId: {}, byNo: {} };
+    (doc && doc.rows ? doc.rows : []).forEach(function (r) {
+      if (r.matchId != null) shotIdx.byId[String(r.matchId)] = r;
+      if (r.no) shotIdx.byNo[String(r.no)] = r;
+      if (r.matchNum) shotIdx.byNo[String(r.matchNum)] = r;
+    });
+  }
+
+  function ensureShot() {
+    if (state.day === 'review') return;
+    var dt = dayDate(state.day);
+    if (shotState.date === dt && (shotState.tried || shotState.loading)) return;
+    shotState.date = dt;
+    shotState.doc = null;
+    shotState.tried = false;
+    shotState.loading = false;
+    if (!global.JX.shot) { shotState.tried = true; return; }
+    shotState.loading = true;
+    global.JX.shot.load(dt).then(function (doc) {
+      shotState.loading = false;
+      shotState.tried = true;
+      shotState.doc = doc || null;
+      indexShot(shotState.doc);
+      if (state.src === 'shot' && state.day !== 'review') renderSim();
+    }).catch(function () {
+      shotState.loading = false; shotState.tried = true; shotState.doc = null;
+      if (state.src === 'shot' && state.day !== 'review') renderSim();
+    });
+  }
+
+  /* 单场的「截图清单腿池」 */
+  function shotRecsFor(m) {
+    if (!global.JX.shot) return [];
+    var row = shotIdx.byId[String(m.matchId)] ||
+      shotIdx.byNo[String(m.no)] || shotIdx.byNo[String(m.matchNum || '')];
+    if (!row) return [];
+    return global.JX.shot.recsFor(row, m);
+  }
+
+  /* 统一取腿池：官方推荐（默认）或截图预测清单 */
+  function recsOf(m) {
+    return shotActive() ? shotRecsFor(m) : (m.recs || []);
+  }
+
+  function shotGateCard() {
+    var dt = shotState.date || dayDate(state.day);
+    var doc = shotState.doc;
+    var L = {
+      today: '今日', tomorrow: '明日', after: '后天', yesterday: '昨日'
+    }[state.day] || state.day;
+    var body;
+    if (!shotState.tried) {
+      body = '正在读取 ' + dt + ' 的截图预测清单…';
+    } else if (!doc) {
+      body = '<b>' + L + '（' + dt + '）没有截图预测清单</b>。截图清单按业务日单独存放，' +
+        '要先在「截图预测清单」页投喂并核准当天的截图，确认之后这里才能选。<br>' +
+        '<a class="btn-ghost" href="inbox.html" style="text-decoration:none;display:inline-block;margin-top:10px">去截图预测清单 →</a>';
+    } else {
+      body = '<b>' + L + '（' + doc.date + '）的清单还是草稿</b>：识别 ' + doc.rows.length + ' 场、匹配 ' +
+        doc.matchedCount + ' 场，但<b>没有按「确认并联动」</b>，所以串关模拟不会用它。<br>' +
+        '这是硬门禁——截图识读有可能看走眼，必须先人工核准一遍再联动。<br>' +
+        '<a class="btn-ghost" href="inbox.html" style="text-decoration:none;display:inline-block;margin-top:10px">去核准并确认 →</a>';
+    }
+    return '<div class="card mt16"><div class="card-h"><h3>数据源 · 截图预测清单</h3>' +
+      '<span class="hint">未确认不联动</span></div><div class="card-b"><p class="small" style="margin:0">' +
+      body + '</p><p class="tiny muted mb0 mt16">也可以把「数据来源」切回<b>官方推荐</b>，用官方接口的推荐结果继续模拟。</p></div></div>';
+  }
+
   var state = {
     day: 'today',
     combo: 'had',      // had | hhad | ttg | had_hhad | had_ttg | hhad_ttg | mix3 | manual
@@ -64,18 +152,24 @@
     inclModel: true,   // 无推荐时用模型首选腿补充
     sortBy: 'p',       // 选注排序依据：p = 命中概率（默认） | ev = 期望值
     maxReuse: 3,       // 单腿复用上限（同一场次最多出现在几注里；0 = 不限）
+    src: 'official',   // 数据来源：official = 官方推荐（默认） | shot = 截图预测清单
     manual: {}         // 手动混合组合的选择：{ [day]: { [mid]: [玩法…] } }
   };
   try {
     var s = localStorage.getItem(STORE_KEY);
     if (s) {
       var o = JSON.parse(s);
-      ['day', 'combo', 'k', 'oddsMin', 'oddsMax', 'inclModel', 'sortBy', 'maxReuse', 'manual'].forEach(function (key) {
+      ['day', 'combo', 'k', 'oddsMin', 'oddsMax', 'inclModel', 'sortBy', 'maxReuse', 'src', 'manual'].forEach(function (key) {
         if (o && o[key] !== undefined) state[key] = o[key];
       });
       if (state.combo === 'oddsMix') state.combo = 'manual';   // 旧版「按赔率混合」已改为手动模式
       if (!state.manual || typeof state.manual !== 'object') state.manual = {};
+      if (state.src !== 'shot') state.src = 'official';
     }
+  } catch (e) { }
+  /* 「截图预测清单」页跳过来时直接切到截图数据源：sim.html?src=shot */
+  try {
+    if (U.qs && U.qs('src') === 'shot') state.src = 'shot';
   } catch (e) { }
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { } }
 
@@ -173,7 +267,7 @@
     var cfg = comboOf();
     var selMap = cfg.manual ? (state.manual[state.day] || {}) : null;
     var ms = (D.matches || []).filter(function (m) {
-      return m.day === state.day && (m.sp || (m.recs && m.recs.length) || (m.picks && m.picks.length));
+      return m.day === state.day && (m.sp || recsOf(m).length || (m.picks && m.picks.length));
     });
     var out = [];
     ms.forEach(function (m) {
@@ -194,19 +288,24 @@
   }
 
   function collectLegs(m, plays) {
-    /* 单场的腿池：plays 里每个玩法取「今日预测」的全部结果（同口径，按概率降序） */
+    /* 单场的腿池：plays 里每个玩法取「今日预测」的全部结果（同口径，按概率降序）
+       数据源切到「截图预测清单」时，腿池换成截图给出的结果（给了几个就是几个）。 */
+    var fromShot = shotActive();
     var legs = [], seen = {};
-    /* 首选：今日预测推荐（recs 已按各玩法概率降序、固定条数输出） */
-    (m.recs || []).forEach(function (rc) {
+    /* 首选：今日预测推荐 / 截图清单（按各玩法概率降序） */
+    (recsOf(m) || []).forEach(function (rc) {
       if (plays.indexOf(rc.play) === -1) return;
       var key = rc.play + '|' + rc.sel;
       if (seen[key]) return;
       if (!(rc.sp > 1) || !(rc.p > 0)) return;     // 比分官方 SP 缺失时无法参与串关，跳过
       seen[key] = 1;
-      legs.push({ play: rc.play, sel: rc.sel, sp: +rc.sp, p: rc.p, ev: rc.p * rc.sp - 1, src: '今日预测', basis: rc.basis || 'model' });
+      legs.push({
+        play: rc.play, sel: rc.sel, sp: +rc.sp, p: rc.p, ev: rc.p * rc.sp - 1,
+        src: fromShot ? '截图清单' : '今日预测', basis: rc.basis || 'model'
+      });
     });
-    /* 兜底：无 recs（演示快照）—— 旧 picks 逻辑 */
-    if (!legs.length) {
+    /* 兜底：无 recs（演示快照）—— 旧 picks 逻辑（截图清单模式下不兜底） */
+    if (!legs.length && !fromShot) {
       (m.picks || []).forEach(function (pk) {
         if (plays.indexOf(pk.play) === -1) return;
         if (seen[pk.play + '|' + pk.sel]) return;
@@ -216,8 +315,9 @@
         legs.push({ play: pk.play, sel: pk.sel, sp: +pk.sp, p: p, ev: p * pk.sp - 1, src: '演示推荐' });
       });
     }
-    /* 可选：某玩法仍无腿时，用模型首选方向补「结构参考」腿 */
-    if (state.inclModel) {
+    /* 可选：某玩法仍无腿时，用模型首选方向补「结构参考」腿
+       （截图清单模式下不补——截图没给的玩法就留空，这是核准过的口径） */
+    if (state.inclModel && !fromShot) {
       plays.forEach(function (pl) {
         var has = legs.some(function (lg) { return lg.play === pl; });
         if (has) return;
@@ -243,7 +343,7 @@
     /* 场次的候选信息：名称 + 各玩法是否有可用腿（与 collectLegs 同一口径） */
     var avail = {};
     Object.keys(PLAY_L).forEach(function (pl) {
-      var has = (m.recs || []).some(function (rc) { return rc.play === pl && rc.sp > 1 && rc.p > 0; });
+      var has = (recsOf(m) || []).some(function (rc) { return rc.play === pl && rc.sp > 1 && rc.p > 0; });
       if (!has) has = (m.picks || []).some(function (pk) { return pk.play === pl && pk.sp > 1; });
       if (!has && state.inclModel) has = !!modelFirstLeg(m, pl);
       avail[pl] = has;
@@ -257,7 +357,7 @@
 
   function manualPool() {
     return (D.matches || []).filter(function (m) {
-      return m.day === state.day && (m.recs && m.recs.length || m.picks && m.picks.length);
+      return m.day === state.day && (recsOf(m).length || m.picks && m.picks.length);
     }).map(matchMeta);
   }
 
@@ -452,6 +552,7 @@
   function renderSim() {
     var host = U.byId('sim-body');
     if (!host) return;
+    ensureShot();
     if (state.day === 'review') {
       var rcfg = comboOf();
       host.innerHTML = head(rcfg) + controls(rcfg) + reviewCard() + mathCard();
@@ -459,6 +560,12 @@
       return;
     }
     var cfg = comboOf();
+    /* 截图预测清单：未确认（或当天没有清单）时不产出任何组合，只给去核准的入口 */
+    if (state.src === 'shot' && !shotActive()) {
+      host.innerHTML = head(cfg) + controls(cfg) + shotGateCard();
+      bind();
+      return;
+    }
     var groups = buildMatchLegs();
     var lo = Math.max(LO_MIN, Math.min(state.oddsMin, HI_CAP));
     var hi = Math.max(LO_MIN, Math.min(state.oddsMax, HI_CAP));
@@ -591,6 +698,12 @@
       if (pr[1] >= HI_CAP) return pr[0] <= LO_MIN ? '全部' : pr[0] + '+';
       return pr[0] + '~' + pr[1];
     }
+    /* 数据来源：官方推荐（默认）/ 截图预测清单（须已确认） */
+    var srcField = state.day === 'review' ? '' :
+      '<div class="field"><label>数据来源</label><div class="seg">' +
+        [{ k: 'official', l: '官方推荐' }, { k: 'shot', l: '截图预测清单' }].map(function (o) {
+          return '<button data-ssrc="' + o.k + '" class="' + (o.k === state.src ? 'on' : '') + '">' + o.l + '</button>';
+        }).join('') + '</div></div>';
     return '<div class="card"><div class="card-h"><h3>模拟参数</h3>' +
       '<span class="tiny muted">调整后立即重算；参数自动保存</span></div><div class="card-b">' +
       '<div class="toolbar" style="margin:0;border:0;padding:0;background:none;flex-wrap:wrap">' +
@@ -602,6 +715,7 @@
         }).join('') + '</div>' +
       '</div>' +
       '<div class="toolbar mt16" style="margin:0;border:0;padding:0;background:none;flex-wrap:wrap;align-items:flex-end">' +
+        srcField +
         '<div class="field"><label>串关关数（场数）</label><div class="seg">' + [2, 3, 4].map(function (n) {
           return '<button data-sk="' + n + '" class="' + (n === state.k ? 'on' : '') + '">' + n + ' 串 1</button>';
         }).join('') + '</div></div>' +
@@ -629,7 +743,11 @@
           ? '当前 ' + state.k + ' 串 1（' + state.k + ' 场 = ' + state.k + ' 腿），每注构成：<b>' + U.esc(compText(cfg, state.k)) + '</b>。'
           : '每场从五种玩法里各挑 1 条腿，' + state.k + ' 串 1 = ' + state.k + ' 场 = ' + state.k + ' 腿。') +
       '同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」，腿赔率取腿内最高的 SP）。' +
-      '腿池即「今日预测」的推荐结果；若某玩法暂无推荐，开启「模型首选补充」后按该玩法模型概率最高的方向生成结构参考腿。</div>' +
+      '腿池即「今日预测」的推荐结果；若某玩法暂无推荐，开启「模型首选补充」后按该玩法模型概率最高的方向生成结构参考腿。' +
+      (state.day !== 'review' && shotActive()
+        ? '<b style="color:var(--accent)">当前腿池来自截图预测清单（' + U.esc(shotState.doc.date) + '，已人工核准确认）</b>：' +
+          '截图给了几个结果就是几个结果，截图没给的玩法留空不补，赔率仍取官方 SP。'
+        : '') + '</div>' +
       '</div></div>';
   }
 
@@ -673,7 +791,7 @@
         '<th class="num">联合概率</th><th class="num">公平赔率</th><th class="num">EV</th><th>依据</th></tr></thead><tbody>' +
         shown.map(function (c, i) {
           var allRec = c.legs.every(function (x) {
-            return x.legs.every(function (l) { return l.src === '今日预测' || l.src === '演示推荐'; });
+            return x.legs.every(function (l) { return l.src === '今日预测' || l.src === '演示推荐' || l.src === '截图清单'; });
           });
           var ev = evOf(c);
           return '<tr>' +
@@ -685,7 +803,9 @@
             '<td class="num"><b>' + U.pct(c.p, 2) + '</b></td>' +
             '<td class="num muted">' + U.num(1 / c.p, 2) + '</td>' +
             '<td class="num ' + (ev >= 0 ? 'pos' : 'neg') + '"><b>' + U.signed(ev, 1) + '</b></td>' +
-            '<td>' + (allRec ? '<span class="tag t-win">今日预测依据</span>' : '<span class="tag t-brand">含模型首选</span>') + '</td>' +
+            '<td>' + (shotActive()
+              ? '<span class="tag t-gold">截图清单依据</span>'
+              : (allRec ? '<span class="tag t-win">今日预测依据</span>' : '<span class="tag t-brand">含模型首选</span>')) + '</td>' +
             '</tr>';
         }).join('') +
         '</tbody></table></div>' +
@@ -702,7 +822,8 @@
         '</div></div>';
     }
     return '<div class="card mt16"><div class="card-h"><h2>模拟结果 · ' + U.esc(cfg.l) + '</h2>' +
-      '<span class="hint">' + k + ' 串 1 · ' + k + ' 腿（每腿 1 场 · 同场结果合并为一条腿）· 组合赔率 ' + rangeLabel(lo, hi) +
+      '<span class="hint">' + (shotActive() ? '<b>数据源 截图清单 ' + U.esc(shotState.doc.date) + '</b> · ' : '') +
+      k + ' 串 1 · ' + k + ' 腿（每腿 1 场 · 同场结果合并为一条腿）· 组合赔率 ' + rangeLabel(lo, hi) +
         ' · ' + (lastPick && lastPick.sortBy === 'ev' ? 'EV 降序' : '命中概率降序') +
         (lastPick ? ' · 候选 ' + lastPick.total + ' 注 → 取 ' + combos.length + ' 注' +
           ' · 单腿复用上限 ' + (lastPick.maxReuse ? '≤' + lastPick.maxReuse + ' 次（实测最高 ' + lastPick.maxUsed + ' 次）' : '不限（实测最高 ' + lastPick.maxUsed + ' 次）') : '') +
@@ -1422,6 +1543,11 @@
       U.on(document, 'click', '[data-srange]', function (e, t) {
         var parts = t.dataset.srange.split('-');
         state.oddsMin = +parts[0]; state.oddsMax = +parts[1];
+        save(); renderSim();
+      });
+      U.on(document, 'click', '[data-ssrc]', function (e, t) {
+        state.src = t.dataset.ssrc === 'shot' ? 'shot' : 'official';
+        U.$$('[data-ssrc]').forEach(function (b) { b.classList.toggle('on', b === t); });
         save(); renderSim();
       });
       U.on(document, 'click', '[data-simexport]', function () { exportPNG(); });

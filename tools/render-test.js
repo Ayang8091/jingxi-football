@@ -112,13 +112,11 @@ function run(page, mode) {
       var btnOk = !!w.document.getElementById('jx-refresh');
       var modeTxt = w.document.getElementById('sb-txt') ? w.document.getElementById('sb-txt').textContent : '';
 
-      /* 首页 live：截图数据池卡片必须已异步填入归档数与命中率 */
+      /* 首页：新「截图预测清单」入口卡片必须在位（旧「截图投喂数据池」已下线） */
       var inboxOk = true, inboxTxt = '';
-      if (page.key === 'home' && mode === 'live') {
-        var slot = w.document.getElementById('inbox-slot');
-        inboxTxt = slot ? slot.textContent.replace(/\s+/g, ' ').trim() : '';
-        inboxOk = inboxTxt.indexOf('已归档') > -1 && inboxTxt.indexOf('66.7%') > -1 &&
-          inboxTxt.indexOf('共投喂 3 张截图') > -1;
+      if (page.key === 'home') {
+        inboxTxt = body.replace(/\s+/g, ' ');
+        inboxOk = inboxTxt.indexOf('截图预测清单') > -1 && inboxTxt.indexOf('截图投喂数据池') === -1;
       }
 
       var ok = errors.length === 0 && len >= page.min && missing.length === 0 &&

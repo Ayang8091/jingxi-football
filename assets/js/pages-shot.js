@@ -1,0 +1,435 @@
+/* ==========================================================================
+   竞析 JINGXI · 截图预测清单（页面）
+   --------------------------------------------------------------------------
+   一条独立的截图识别线：
+     投喂截图 → 逐场识读（日期 / 编号 / 场子 / 主客队 / 预测结果）
+     → 映射到官方「赛事预测清单」骨架 → 人工核准（可手改）
+     → 按「确认」才正式联动串关模拟。
+
+   三条硬规则（用户口径）：
+     1. 截图里有的玩法照搬：一格两个结果就留两个，不压缩成「概率最高一条」；
+     2. 截图没给的玩法留空，不补、不猜；
+     3. 赔率一律取官方 SP，截图没有赔率。
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var JX = global.JX, U = JX.U;
+  var S = JX.shot;
+  var D = global.JX_DATA;
+
+  var PLAYS = S.PLAYS;
+  var PLAY_OFFICIAL = { '胜平负': 'hasHad', '让球胜平负': 'hasHhad', '总进球': 'hasTtg', '半全场': 'hasHafu', '比分': 'hasCrs' };
+
+  var state = { date: '', doc: null, dates: [], loaded: false, dirty: 0, msg: '', msgCls: '' };
+
+  function bjDate(d) {
+    d = d || new Date();
+    var bj = new Date(d.getTime() + 8 * 3600 * 1000);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return bj.getUTCFullYear() + '-' + p(bj.getUTCMonth() + 1) + '-' + p(bj.getUTCDate());
+  }
+
+  /* 官方场次索引（只读官方数据，用于显示 SP 与玩法可用性） */
+  function matchOf(row) {
+    var ms = (D && D.matches) || [];
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (row.matchId && String(m.matchId) === String(row.matchId)) return m;
+    }
+    for (var j = 0; j < ms.length; j++) {
+      if (String(ms[j].no || '') === String(row.matchNum || row.no)) return ms[j];
+    }
+    return null;
+  }
+
+  function loadAll() {
+    S.index().then(function (idx) {
+      state.dates = idx.dates || [];
+      var want = state.date || state.dates[0] || bjDate();
+      return S.load(want).then(function (doc) {
+        state.date = want;
+        state.doc = doc;
+        state.loaded = true;
+        state.dirty = 0;
+        render();
+      });
+    }).catch(function (e) {
+      state.loaded = true;
+      state.msg = '清单加载失败：' + (e && e.message ? e.message : e);
+      state.msgCls = 'err';
+      render();
+    });
+  }
+
+  function switchDate(date) {
+    if (!date || date === state.date) return;
+    if (state.dirty && !global.confirm('当前有 ' + state.dirty + ' 处修改尚未保存，切换日期会丢弃这些修改，继续？')) return;
+    state.date = date; state.doc = null; state.loaded = false; state.dirty = 0;
+    render();
+    S.load(date).then(function (doc) { state.doc = doc; state.loaded = true; render(); });
+  }
+
+  function render() {
+    var host = U.byId('shot-body');
+    if (!host) return;
+    if (!state.loaded) {
+      host.innerHTML = head() + '<div class="card"><div class="card-b center muted">正在读取截图清单…</div></div>';
+      return;
+    }
+    host.innerHTML = head() + strip() + msgBox() +
+      (state.doc ? (uploadCard() + tableCard() + linkCard()) : emptyCard());
+    bind(host);
+  }
+
+  /* ------------------------------------------------------------------ 页头 */
+  function head() {
+    var opts = state.dates.map(function (d) {
+      return '<option value="' + U.esc(d) + '"' + (d === state.date ? ' selected' : '') + '>' + U.esc(d) + '</option>';
+    }).join('');
+    return '<div class="pagehead"><div class="wrap">' +
+      '<div class="crumb"><a href="index.html">今日预测</a> / 截图预测清单</div>' +
+      '<h1>截图预测清单</h1>' +
+      '<div class="sub">把<b>一张截图</b>丢进来，像识别身份证一样自动读出<b>日期 · 场次编号 · 场子名称 · 主客队 · 预测结果</b>，' +
+      '再按官方「赛事预测清单」的骨架逐场对位。截图只提供预测结果，<b>编号 / 主客队 / 赔率一律取官方</b>；' +
+      '识读完成后必须<b>人工核准</b>，按「确认并联动」之后串关模拟才会用它重新搭配。</div>' +
+      '</div></div>' +
+      '<div class="wrap" style="padding-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+      '<span class="tiny muted">清单日期</span>' +
+      '<select class="shot-sel" id="shot-date">' + (opts || '<option value="">（暂无清单）</option>') + '</select>' +
+      '<button class="btn-ghost" data-shot-reload>刷新清单</button>' +
+      '<span class="tiny muted">数据文件 <code>api/inbox/shot-' + U.esc(state.date || 'YYYY-MM-DD') + '.json</code></span>' +
+      '</div>';
+  }
+
+  /* ------------------------------------------------- 状态条（与实时数据条同配色） */
+  function strip() {
+    var d = state.doc;
+    if (!d) {
+      return '<div class="wrap"><div class="shot-strip"><div class="sb-in">' +
+        '<span class="sb-dot" style="background:#f0bd6a;box-shadow:0 0 0 3px rgba(240,189,106,.22)"></span>' +
+        '<span class="sb-txt">截图识读 · 暂无清单</span>' +
+        '<span class="sb-meta">还没有任何一天的截图清单</span>' +
+        '<span class="sb-right"><span class="shot-badge">未联动</span></span>' +
+        '</div></div></div>';
+    }
+    var ok = d.status === 'confirmed';
+    var miss = d.rows.filter(function (r) { return r.matched === false; }).length;
+    return '<div class="wrap"><div class="shot-strip">' +
+      '<div class="sb-in">' +
+        '<span class="sb-dot"' + (ok ? '' : ' style="background:#f0bd6a;box-shadow:0 0 0 3px rgba(240,189,106,.22)"') + '></span>' +
+        '<span class="sb-txt">截图识读 · ' + U.esc(d.date) + '</span>' +
+        '<span class="sb-meta">识别 ' + d.rows.length + ' 场 · 匹配 ' + d.matchedCount + '/' + d.rows.length +
+          (miss ? ' · 未匹配 ' + miss : '') + ' · 玩法 ' + d.plays.filter(function (p) { return usedPlays()[p]; }).length + ' 种</span>' +
+        '<span class="sb-right">' +
+          '<span class="shot-badge' + (ok ? ' ok' : '') + '">' + (ok ? '已确认 · 串关可用' : '草稿 · 未联动') + '</span>' +
+        '</span>' +
+      '</div></div></div>';
+  }
+
+  function usedPlays() {
+    var used = {};
+    (state.doc ? state.doc.rows : []).forEach(function (r) {
+      Object.keys(r.picks || {}).forEach(function (p) { if ((r.picks[p] || []).length) used[p] = 1; });
+    });
+    return used;
+  }
+
+  function msgBox() {
+    return '<div class="wrap"><div class="shot-alert ' + (state.msgCls || '') + '" id="shot-alert"' +
+      (state.msg ? '' : ' style="display:none"') + '>' + (state.msg || '') + '</div></div>';
+  }
+
+  function emptyCard() {
+    return '<div class="wrap"><div class="card"><div class="card-h"><h3>① 投喂截图</h3></div>' +
+      '<div class="card-b">' + dropZone() +
+      '<div class="shot-note mt16 mb0">还没有生成任何清单。识读流程：把当天的整张截图交给我 → 我逐场读出' +
+      '<b>中文队名 + 数字编号</b>并与官方赛程对位 → 写入 <code>api/inbox/shot-&lt;日期&gt;.json</code> → 回到本页核准。</div>' +
+      '</div></div></div>';
+  }
+
+  function dropZone() {
+    return '<div class="shot-drop" id="shot-drop">' +
+      '<input type="file" id="shot-file" accept="image/*" hidden>' +
+      '<div class="shot-drop-in">' +
+        '<button class="btn-brand" data-shot-pick type="button">选择截图</button>' +
+        '<span class="tiny muted">或把图片拖到这里 · 支持 jpg / png</span>' +
+      '</div>' +
+      '<div id="shot-prev-wrap" class="shot-prev-wrap" hidden><img id="shot-prev" alt="截图预览"></div>' +
+      '<div id="shot-up-msg" class="shot-up-msg"></div>' +
+      '</div>';
+  }
+
+  /* ------------------------------------------------------------------ ① 投喂 */
+  function uploadCard() {
+    return '<div class="wrap"><div class="card"><div class="card-h"><h3>① 投喂截图</h3>' +
+      '<span class="hint">一张图 = 一天的全部场次</span></div><div class="card-b">' +
+      dropZone() +
+      '<div class="shot-note mt16">识读口径：截图里有的玩法<b>照搬</b>（一格两个结果就留两个，不压缩成「概率最高一条」）；' +
+      '截图没给的玩法<b>留空不补</b>；值里带「让」字归<b>让球胜平负</b>，不带归标准胜平负；' +
+      '截图没有赔率，<b>赔率一律取官方 SP</b>。识读后先落为草稿，下面是核准表格。</div>' +
+      '</div></div></div>';
+  }
+
+  /* ------------------------------------------------------------ ② 核准表格 */
+  function tableCard() {
+    var d = state.doc;
+    var ok = d.status === 'confirmed';
+    var rows = d.rows.map(rowHTML).join('');
+    var head2 = '<tr><th>编号</th><th>时间</th><th>联赛</th><th>主队</th><th>客队</th>' +
+      PLAYS.map(function (p) { return '<th>' + p + '</th>'; }).join('') +
+      '<th>核对</th></tr>';
+    return '<div class="wrap mt16"><div class="card">' +
+      '<div class="card-h"><h2>② 人工核准 · ' + d.rows.length + ' 场</h2>' +
+        '<span class="hint">直接改格子即可；多个结果用逗号分隔（如 <code>主胜,平局</code>）</span></div>' +
+      '<div class="card-b flush"><div class="scrollx"><table class="shot-tbl"><thead>' + head2 + '</thead><tbody id="shot-rows">' + rows + '</tbody></table></div></div>' +
+      '<div class="shot-acts">' +
+        (ok
+          ? '<button class="btn-ghost" data-shot-save>保存修改</button>' +
+            '<button class="btn-brand" data-shot-undo>撤销确认（退回草稿）</button>'
+          : '<button class="btn-brand" data-shot-confirm' + (unmatchedCount() ? ' disabled' : '') + '>确认并联动</button>' +
+            '<button class="btn-ghost" data-shot-save>保存草稿</button>') +
+        '<button class="btn-ghost" data-shot-export>导出 JSON</button>' +
+        '<span class="spacer"></span>' +
+        '<span class="tiny muted" id="shot-dirty">' + (state.dirty ? '有 ' + state.dirty + ' 处修改待保存' : (ok ? '当前状态：已确认' : '当前状态：草稿（未联动）')) + '</span>' +
+        '<button class="btn-ghost" data-shot-reset>还原为识别原值</button>' +
+      '</div>' +
+      (unmatchedCount() && !ok
+        ? '<div class="shot-acts" style="border-top:1px dashed var(--line);background:var(--warn-soft);color:var(--warn)">' +
+          '有 <b>' + unmatchedCount() + '</b> 场没和官方赛程对上（编号或主客队不一致），补齐预测结果后即可确认。' +
+          '对不上的场次不会参与联动。</div>' : '') +
+      '</div></div>';
+  }
+
+  function unmatchedCount() {
+    return (state.doc ? state.doc.rows : []).filter(function (r) { return r.matched === false; }).length;
+  }
+
+  function rowHTML(r) {
+    var m = matchOf(r);
+    var chk = r.matched === false
+      ? '<span class="shot-chk bad">✗ 未匹配官方</span>'
+      : (r.nameMatched === false ? '<span class="shot-chk warn">⚠ 仅编号匹配</span>' : '<span class="shot-chk ok">✓ 名称一致</span>');
+    var cells = PLAYS.map(function (play) {
+      var key = PLAY_OFFICIAL[play];
+      var has = !r.official || r.official[key] !== false;
+      var val = (r.picks[play] || []).join(',');
+      var tip = spTip(m, play, r.picks[play]);
+      var cls = 'pk' + (val ? ' on' : '');
+      return '<td><input class="' + cls + '" data-pk="' + U.esc(r.no + '|' + play) + '"' +
+        ' value="' + U.esc(val) + '" placeholder="' + (has ? '—' : '官方未开') + '"' +
+        (has ? '' : ' disabled') + (tip ? ' title="' + U.esc(tip) + '"' : '') + '></td>';
+    }).join('');
+    return '<tr data-no="' + U.esc(r.no) + '"' + (r.matched === false ? ' class="unmatched"' : '') + '>' +
+      '<td class="shot-no">' + U.esc(r.matchNum || r.no) + '</td>' +
+      '<td class="num">' + U.esc(r.time || '—') + '</td>' +
+      '<td>' + U.esc(r.league || '—') + '</td>' +
+      '<td class="shot-team"><b>' + U.esc(r.home || '—') + '</b></td>' +
+      '<td class="shot-team">' + U.esc(r.away || '—') + '</td>' +
+      cells +
+      '<td>' + chk + (r.edited ? ' <span class="tiny muted">已手改</span>' : '') + '</td>' +
+      '</tr>';
+  }
+
+  function spTip(m, play, sels) {
+    if (!m || !sels || !sels.length) return '';
+    var parts = [];
+    sels.forEach(function (s) {
+      var sp = S.oddsOf(m, play, s);
+      parts.push(s + (sp ? ' @' + sp.toFixed(2) : ' @无'));
+    });
+    return '官方 SP：' + parts.join(' · ');
+  }
+
+  /* ------------------------------------------------------------------ ③ 联动 */
+  function linkCard() {
+    var ok = state.doc.status === 'confirmed';
+    return '<div class="wrap mt16"><div class="card"><div class="card-h"><h3>③ 与串关模拟的联动</h3>' +
+      '<span class="hint">' + (ok ? '已确认 · 可在串关模拟里选作数据源' : '草稿不联动') + '</span></div>' +
+      '<div class="card-b">' +
+      '<div class="mini-grid">' +
+        '<div><div class="mg-l">清单状态</div><div class="mg-v">' + (ok ? '已确认' : '草稿') + '</div></div>' +
+        '<div><div class="mg-l">可联动场次</div><div class="mg-v">' + state.doc.rows.filter(function (r) { return r.matched !== false; }).length + ' 场</div></div>' +
+        '<div><div class="mg-l">确认时间</div><div class="mg-v" style="font-size:13px">' + (ok && state.doc.confirmedAt ? U.esc(String(state.doc.confirmedAt).slice(0, 16).replace('T', ' ')) + ' UTC' : '—') + '</div></div>' +
+      '</div>' +
+      '<p class="small muted mt16 mb0">' +
+      (ok
+        ? '串关模拟顶部「数据来源」切到<b>截图预测清单</b>，就会用这 ' + state.doc.rows.length + ' 场的截图结果重新枚举组合；赔率仍取官方 SP。' +
+          '官方推荐那条线完全不受影响，随时可以切回去。'
+        : '草稿状态<b>不会</b>被串关模拟使用——这是硬门禁。核准无误后点「确认并联动」，状态变为已确认才会开放数据源切换。') +
+      '</p>' +
+      '<div class="mt16"><a class="btn-brand" href="sim.html?src=shot" style="text-decoration:none;display:inline-block">去串关模拟（数据源：截图清单）</a></div>' +
+      '</div></div></div>';
+  }
+
+  /* -------------------------------------------------------------------- 事件 */
+  function bind(host) {
+    var sel = U.byId('shot-date');
+    if (sel) sel.addEventListener('change', function () { switchDate(this.value); });
+
+    var reload = host.querySelector('[data-shot-reload]');
+    if (reload) reload.addEventListener('click', function () {
+      state.loaded = false; state.doc = null; render(); loadAll();
+    });
+
+    /* 上传 */
+    var file = U.byId('shot-file');
+    var pick = host.querySelector('[data-shot-pick]');
+    if (pick && file) pick.addEventListener('click', function () { file.click(); });
+    if (file) file.addEventListener('change', function () { onFile(this.files && this.files[0]); });
+    var drop = U.byId('shot-drop');
+    if (drop) {
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('on'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('on'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) onFile(f);
+      });
+    }
+
+    /* 单元格编辑（委托一次即可，重复渲染不再叠加监听） */
+    if (host.addEventListener && !host.__pkBound) {
+      host.__pkBound = true;
+      host.addEventListener('input', onCellInput);
+    }
+
+    var save = host.querySelector('[data-shot-save]');
+    if (save) save.addEventListener('click', function () { doSave(false); });
+
+    var confirmBtn = host.querySelector('[data-shot-confirm]');
+    if (confirmBtn) confirmBtn.addEventListener('click', function () { doSave(true); });
+
+    var undo = host.querySelector('[data-shot-undo]');
+    if (undo) undo.addEventListener('click', function () {
+      if (!global.confirm('撤销确认后，串关模拟将不能再用这份清单，确定退回草稿？')) return;
+      state.doc = S.setStatus(state.doc.date, 'draft');
+      state.dirty = 0;
+      flash('已撤销确认，清单退回草稿状态（不联动串关）。', 'ok');
+      render();
+    });
+
+    var reset = host.querySelector('[data-shot-reset]');
+    if (reset) reset.addEventListener('click', function () {
+      if (!global.confirm('将清空本机所有人工修改，恢复为识别原值（状态一并退回草稿），确定？')) return;
+      S.reset(state.doc.date).then(function (doc) {
+        state.doc = doc; state.dirty = 0;
+        flash('已还原为识别原值。', 'ok');
+        render();
+      });
+    });
+
+    var exp = host.querySelector('[data-shot-export]');
+    if (exp) exp.addEventListener('click', function () { doExport(); });
+  }
+
+  /* 单元格编辑：值里的「让」字决定归属（让球胜平负 / 标准胜平负） */
+  function onCellInput(e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || !t.getAttribute('data-pk') || !state.doc) return;
+    var parts = t.getAttribute('data-pk').split('|');
+    var no = parts[0], play = parts[1];
+    var row = (state.doc.rows || []).filter(function (r) { return String(r.no) === no; })[0];
+    if (!row) return;
+    var sels = S.parsePicks(t.value);
+    /* 落在错误列的值自动归位（带「让」→ 让球；不带 → 胜平负） */
+    var stray = sels.filter(function (s) {
+      var np = S.playOfValue(s);
+      return np && np !== play;
+    });
+    if (stray.length) {
+      sels = sels.filter(function (s) { return stray.indexOf(s) < 0; });
+      stray.forEach(function (s) {
+        var np = S.playOfValue(s);
+        var arr = row.picks[np] || (row.picks[np] = []);
+        if (arr.indexOf(s) < 0) arr.push(s);
+        var el2 = document.querySelector('[data-pk="' + no + '|' + np + '"]');
+        if (el2) { el2.value = arr.join(','); el2.classList.add('on'); }
+      });
+      t.value = sels.join(',');
+      flash('「' + U.esc(stray.join('、')) + '」按规则归入「' +
+        U.esc(S.playOfValue(stray[0])) + '」列，已自动挪过去（值里带「让」字归让球玩法）。');
+    }
+    if (sels.length) row.picks[play] = sels; else delete row.picks[play];
+    row.edited = true;
+    row.matched = true;
+    t.classList.toggle('on', !!sels.length);
+    state.dirty++;
+    var dt = U.byId('shot-dirty');
+    if (dt) dt.textContent = '有 ' + state.dirty + ' 处修改待保存';
+  }
+
+  function doSave(confirmIt) {
+    var d = state.doc;
+    if (confirmIt && unmatchedCount()) {
+      flash('还有 ' + unmatchedCount() + ' 场没和官方赛程对上，先把它们补齐或清空，再确认。', 'err');
+      render();
+      return;
+    }
+    var rows = S.snapshotRows(d);
+    if (confirmIt) {
+      S.saveRows(d.date, rows);
+      state.doc = S.setStatus(d.date, 'confirmed', rows);
+      state.dirty = 0;
+      flash('已确认并联动：' + rows.length + ' 场的截图结果现在可以在串关模拟里选作数据源了。', 'ok');
+    } else {
+      state.doc = S.saveRows(d.date, rows);
+      state.dirty = 0;
+      flash('已保存为草稿（未联动）。核准完成后记得按「确认并联动」。', 'ok');
+    }
+    render();
+  }
+
+  function doExport() {
+    var d = state.doc;
+    var out = {
+      _note: '截图预测清单（人工核准后导出）。把本文件放到 api/inbox/shot-' + d.date + '.json 即可长期生效。',
+      date: d.date, status: d.status, source: d.source || 'vision',
+      createdAt: d.createdAt, confirmedAt: d.confirmedAt,
+      rowCount: d.rows.length, matchedCount: d.matchedCount,
+      plays: PLAYS, rows: S.snapshotRows(d)
+    };
+    var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'shot-' + d.date + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    flash('已导出 shot-' + d.date + '.json（含当前修改与状态）。把它发给我，我提交进仓库后所有人可见。', 'ok');
+  }
+
+  function onFile(f) {
+    if (!f) return;
+    var box = U.byId('shot-prev-wrap'), img = U.byId('shot-prev'), msg = U.byId('shot-up-msg');
+    if (!/^image\//.test(f.type)) { flash('只支持图片文件。', 'err'); return; }
+    try {
+      img.src = URL.createObjectURL(f);
+      box.hidden = false;
+    } catch (e) { }
+    if (msg) {
+      msg.className = 'shot-up-msg on';
+      msg.innerHTML = '已读入 <b>' + U.esc(f.name) + '</b>（' + Math.round(f.size / 1024) + ' KB，本机预览）。' +
+        '识读在后台完成：<b>把这张图发到对话里</b>，我逐场读出中文队名 + 数字编号并与官方赛程对位，' +
+        '写入清单后点上方「刷新清单」即可看到结果。';
+    }
+  }
+
+  function flash(text, cls) {
+    state.msg = text;
+    state.msgCls = cls || '';
+    var box = U.byId('shot-alert');
+    if (box) {
+      box.className = 'shot-alert ' + state.msgCls;
+      box.innerHTML = text;
+      box.style.display = '';
+    }
+  }
+
+  JX.renderShot = function () {
+    if (!state.loaded) { render(); loadAll(); return; }
+    render();
+  };
+})(window);

@@ -17,7 +17,8 @@
     model: 'renderModel',
     records: 'renderRecords',
     dash: 'renderDashboard',
-    law: 'renderCompliance'
+    law: 'renderCompliance',
+    shot: 'renderShot'
   };
 
   var currentPage = null;

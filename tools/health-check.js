@@ -103,15 +103,16 @@ var resultsVerdict = null;
   push('accuracy', '真实准确率', true, acc.businessDate, acc.hit + '/' + acc.total + '（' + (acc.rate != null ? (acc.rate * 100).toFixed(1) + '%' : '—') + '）');
 })();
 
-/* 5. 截图投喂复盘（有产物才校验） */
+/* 5. 截图预测清单（有产物才校验；草稿不算失败，只是没联动） */
 (function () {
-  var linked = path.join(API, 'inbox', 'linked.json');
-  var rv = readJson(path.join(API, 'inbox', 'review.json'));
-  if (!exists(linked)) return push('inbox', '截图投喂复盘', null, null, '无联动数据，跳过');
-  if (!rv) return push('inbox', '截图投喂复盘', null, null, 'review.json 未生成，跳过');
-  var hit = (rv.businessDate === EXPECTED);
-  push('inbox', '截图投喂复盘', hit ? true : null, rv.businessDate,
-    hit ? (rv.summary ? rv.summary.hit + '/' + rv.summary.judged : '已生成') : '批次 ' + rv.businessDate + '，非昨日');
+  var idx = readJson(path.join(API, 'inbox', 'shots.json'));
+  var dates = (idx && idx.dates) || [];
+  if (!dates.length) return push('shot', '截图预测清单', null, null, '暂无清单，跳过');
+  var doc = readJson(path.join(API, 'inbox', 'shot-' + dates[0] + '.json'));
+  if (!doc) return push('shot', '截图预测清单', null, dates[0], '清单文件缺失');
+  push('shot', '截图预测清单', null, doc.date,
+    (doc.status === 'confirmed' ? '已确认（可联动串关）' : '草稿（未联动）') +
+    ' · ' + doc.rowCount + ' 场 · 匹配 ' + doc.matchedCount);
 })();
 
 /* 6. 串关复盘（有快照才校验） */

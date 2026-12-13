@@ -38,7 +38,7 @@
           '<span class="sb-msg" id="sb-msg"></span>' +
         '</div>' +
         '<div class="sb-right">' +
-          '<a class="btn-feed" href="inbox.html">📷 截图投喂</a>' +
+          '<a class="btn-feed" href="inbox.html">📷 截图预测清单</a>' +
           '<button class="btn-refresh" id="jx-refresh" type="button">↻ 数据更新</button>' +
           '<a class="sb-link" href="compliance.html#data">数据来源</a>' +
         '</div>' +
@@ -93,7 +93,7 @@
           '</div>' +
         '</div>' +
         '<div class="foot-note">' +
-          '© 2026 竞析 JINGXI。实时数据来源：中国体彩网官方接口；各网站赛果/预测截图由「截图投喂」数据池另行归档分析。' +
+          '© 2026 竞析 JINGXI。实时数据来源：中国体彩网官方接口；「截图预测清单」为独立的截图识读线：人工核准确认后才可作为串关模拟的数据源，不写回官方实时数据。' +
           '模型输出的概率是长期统计意义上的期望，不代表单场结果。历史表现不代表未来收益。' +
           '<br>监管提示：中国体育彩票竞彩足球由国家体育总局体育彩票管理中心统一管理，请在具备合法资质的彩票销售网点购买。未满 18 周岁禁止购彩。' +
         '</div>' +
@@ -231,9 +231,6 @@
   }
   global.JX.evalPick = evalPick;
   global.JX.pickProb = pickProb;
-
-  /* 截图投喂联动数据（模块级只读缓存；不写回官方数据链路） */
-  var linkedMap = {}, reviewMap = {};
 
   /* 云端流水线健康状态（api/health.json，由 GitHub Actions 每日生成） */
   var healthData = null;
@@ -459,40 +456,16 @@
               '</div>' +
               '<p class="small muted mb0">模型每 30 天以全部历史推荐做一次校准复核；若 Brier 恶化超过 2% 即触发重训并回滚参数。全部指标公开。</p>' +
             '</div></div>' +
-          '<div class="card"><div class="card-h"><h3>截图数据池</h3><a class="tiny" href="inbox.html">进入投喂 →</a></div>' +
-            '<div class="card-b" id="inbox-slot"><p class="small muted mb0">各网站赛果/预测截图的人工作业池：本地 OCR 识别 → 人工复核 → 归档统计。加载中…</p></div></div>' +
+          '<div class="card"><div class="card-h"><h3>截图预测清单</h3><a class="tiny" href="inbox.html">进入核准 →</a></div>' +
+            '<div class="card-b"><p class="small mb0">把一张竞彩预测截图丢进去，自动读出<b>日期 · 场次编号 · 场子名称 · 主客队 · 预测结果</b>，' +
+            '对位到官方赛事预测清单，人工核准并按「确认」后，可作为<b>串关模拟</b>的数据源重新搭配。' +
+            '编号 / 主客队 / 赔率一律取官方，草稿状态不联动。</p></div></div>' +
           '<div class="callout c-warn"><h4>风险提示</h4>' +
             '<p class="small mb0">概率是长期期望，不是单场保证。本站曾出现连续 4 日负回报、单月 −2.8% 的记录，均已在<a href="records.html">战绩公示</a>中原样保留。任何以"必中""包赢"为卖点的网站，都是用结果掩盖概率。</p>' +
           '</div>' +
         '</div>' +
       '</div>';
 
-    /* 截图数据池统计：异步读 api/inbox/stats.json，仅展示已复核确认的归档数据 */
-    function renderInboxSlot() {
-      var slot = U.byId('inbox-slot');
-      if (!slot || typeof fetch !== 'function') return;
-      Promise.all([
-        fetch('api/inbox/stats.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }),
-        fetch('api/inbox/review.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-      ]).then(function (arr) {
-        var s = arr[0], rv = arr[1];
-        if (!s) return;
-        var rate = s.accuracy && s.accuracy.rate != null ? (s.accuracy.rate * 100).toFixed(1) + '%' : '—';
-        var sites = Object.keys(s.bySite || {});
-        var rvTxt = rv && rv.summary && rv.summary.rate != null
-          ? '<div class="tiny muted mt8 lk-rate">次日复盘命中率 <b>' + (rv.summary.rate * 100).toFixed(1) + '%</b>（' +
-            rv.summary.hit + '/' + rv.summary.judged + ' 项）</div>' : '';
-        slot.innerHTML =
-          '<div class="mini-grid mb8">' +
-            mg('已归档', s.confirmed || 0) + mg('待复核', s.pendingReview || 0) +
-            mg('预测命中率', rate) +
-          '</div>' +
-          '<p class="small muted mb0">' +
-            (s.total ? '共投喂 ' + s.total + ' 张截图' + (sites.length ? '（' + sites.slice(0, 3).map(U.esc).join('、') + (sites.length > 3 ? ' 等' : '') + '）' : '') + '。' : '数据池暂无截图。') +
-            '各网站预测截图经人工复核后写入联动数据池，<b>只读官方赛程、不写回实时数据</b>。</p>' + rvTxt;
-      }).catch(function () { });
-    }
-    renderInboxSlot();
 
     /* 真实准确率逐场明细：赛前锁定推荐 vs 官方开奖彩果 */
     function realAccTable() {
@@ -924,21 +897,6 @@
         }
       }).catch(function () { /* 无真实数据：保持演示兜底 */ });
 
-      /* 截图投喂联动：只读 linked.json / review.json，按场次编号匹配，不影响官方实时数据 */
-      fetch('api/inbox/linked.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-        return r.ok ? r.json() : null;
-      }).then(function (lk) {
-        if (lk && lk.items) lk.items.forEach(function (it) { linkedMap[it.matchNumStr] = it; });
-        return fetch('api/inbox/review.json?t=' + Date.now(), { cache: 'no-store' });
-      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rv) {
-        if (rv && rv.matches) rv.matches.forEach(function (it) { reviewMap[it.matchNumStr] = it; });
-        if (state.day !== 'yesterday') renderList();
-        var slot = U.byId('inbox-slot');
-        if (slot && rv && rv.summary && rv.summary.rate != null) {
-          var tag = slot.querySelector('.lk-rate');
-          if (tag) tag.textContent = '复盘命中率 ' + (rv.summary.rate * 100).toFixed(1) + '%';
-        }
-      }).catch(function () { /* 无联动数据：保持官方数据独立展示 */ });
     }
   }
 
@@ -1021,20 +979,9 @@
 
     var lg = D.leagues.filter(function (l) { return l.name === m.league; })[0];
 
-    /* 截图投喂外部预测角标：只读联动数据，官方实时推荐与赔率不变 */
-    var lk = linkedMap[m.no], rv = reviewMap[m.no], extTag = '';
-    if (lk) {
-      var predTxt = [lk.had, lk.ttg, lk.hafu].filter(Boolean).join('/');
-      var marks = rv && rv.hit ? ['had', 'ttg', 'hafu'].map(function (k) {
-        return rv.hit[k] === true ? '✓' : (rv.hit[k] === false ? '✗' : '');
-      }).filter(Boolean).join('') : '';
-      extTag = '<span class="tag t-gold" title="截图投喂外部预测 · ' + U.esc(lk.sourceSite || '') + '">外部 ' +
-        U.esc(predTxt) + (marks ? ' ' + marks : '') + '</span>';
-    }
-
     return '<div class="mrow">' +
       '<div class="m-meta">' +
-        '<span class="no-chip">' + U.esc(m.no) + '</span>' + extTag +
+        '<span class="no-chip">' + U.esc(m.no) + '</span>' +
         '<span class="m-time">' + U.esc(m.kickoff) + '</span>' +
         '<span class="league-chip lv-' + (lg ? Math.min(4, lg.tier) : 3) + '">' + U.esc(m.league) + '</span>' +
         (m.score ? '<span class="score-chip" title="全场比分 / 半场比分">' + U.esc(m.score) + (m.htScore ? '<small>半 ' + U.esc(m.htScore) + '</small>' : '') + '</span>' : '') +

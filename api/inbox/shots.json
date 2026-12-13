@@ -1,0 +1,7 @@
+{
+ "_note": "截图预测清单索引：api/inbox/shot-<日期>.json 的可用日期列表，由 tools/shot-import.js 维护。",
+ "dates": [
+  "2026-12-13"
+ ],
+ "updatedAt": "2026-12-13T09:35:00.000Z"
+}

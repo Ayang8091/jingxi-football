@@ -768,3 +768,81 @@ input[type="checkbox"][data-leg] {
   .rv-grp-s { flex:1 1 100%; }
   .rv-grp-i { margin-left:0; }
 }
+
+/* ==========================================================================
+   截图预测清单（inbox.html）
+   —— 状态条与「实时数据 · 中国体育网官方接口」同配色同字重
+   ========================================================================== */
+.shot-strip {
+  background: linear-gradient(90deg, #0b2440, #123a6b 55%, #0b2440);
+  color: #cfe0f5; font-size: 12.5px; border-radius: var(--r);
+  border: 1px solid rgba(255,255,255,.08); box-shadow: var(--sh-1);
+  margin: 16px 0 0;
+}
+.shot-strip .sb-in { padding: 8px 16px; }
+.shot-strip .sb-txt { color: #eaf2fc; font-weight: 700; letter-spacing: .01em; }
+.shot-strip .sb-meta { color: #93b0d4; font-family: var(--mono); font-size: 11.5px; }
+.shot-badge {
+  font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 20px;
+  background: rgba(200,149,44,.22); border: 1px solid rgba(200,149,44,.5); color: #f3d79a;
+  white-space: nowrap;
+}
+.shot-badge.ok { background: rgba(74,222,128,.18); border-color: rgba(74,222,128,.45); color: #9ff0c4; }
+
+.shot-sel {
+  font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line-2);
+  border-radius: 6px; background: #fff; color: var(--ink); font-family: var(--mono);
+}
+.shot-alert {
+  margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 12.5px;
+  background: var(--draw-soft); border: 1px solid #c6daf8; color: #22539f;
+}
+.shot-alert.err { background: var(--win-soft); border-color: #f3c9c9; color: #a81f1f; }
+.shot-alert.ok { background: var(--lose-soft); border-color: #bfe6d8; color: #0a6b4a; }
+
+/* 投喂区 */
+.shot-drop {
+  border: 2px dashed var(--line-2); border-radius: var(--r); background: var(--panel-2);
+  padding: 18px; text-align: center; transition: .15s;
+}
+.shot-drop.on { border-color: var(--brand-2); background: #eef4fc; }
+.shot-drop-in { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.shot-prev-wrap { margin-top: 14px; }
+.shot-prev-wrap img { max-width: 100%; max-height: 340px; border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--sh-2); }
+.shot-up-msg { display: none; }
+.shot-up-msg.on {
+  display: block; margin-top: 12px; text-align: left; font-size: 12.5px; line-height: 1.85;
+  color: var(--ink-2); background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0; padding: 10px 14px;
+}
+
+/* 核准表格 */
+.shot-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.shot-tbl th, .shot-tbl td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; text-align: left; }
+.shot-tbl thead th {
+  background: var(--panel-2); color: var(--ink-2); font-size: 11.5px; font-weight: 700;
+  position: sticky; top: 0; z-index: 2; white-space: nowrap;
+}
+.shot-tbl tbody tr:hover td { background: rgba(27,82,150,.03); }
+.shot-tbl tr.unmatched td { background: rgba(207,43,43,.05); }
+.shot-no { font-family: var(--mono); font-weight: 700; color: var(--brand); white-space: nowrap; }
+.shot-team { white-space: nowrap; }
+.shot-tbl input.pk {
+  width: 100%; min-width: 92px; font: inherit; font-size: 12px; padding: 4px 6px;
+  border: 1px solid var(--line-2); border-radius: 5px; background: #fff; color: var(--ink);
+}
+.shot-tbl input.pk.on { border-color: var(--accent); background: #fffdf5; font-weight: 600; }
+.shot-tbl input.pk:focus { outline: 2px solid rgba(27,82,150,.25); border-color: var(--brand-2); }
+.shot-tbl input.pk:disabled { background: var(--panel-2); color: var(--ink-3); }
+.shot-chk { font-size: 11.5px; white-space: nowrap; }
+.shot-chk.ok { color: var(--lose); }
+.shot-chk.warn { color: var(--warn); }
+.shot-chk.bad { color: var(--win); font-weight: 700; }
+
+.shot-acts {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  padding: 12px 16px; border-top: 1px solid var(--line); background: var(--panel-2);
+  border-radius: 0 0 var(--r) var(--r);
+}
+.shot-acts .spacer { flex: 1; }
+.shot-acts code, .shot-note code { font-family: var(--mono); background: #eef2f7; padding: 1px 6px; border-radius: 4px; font-size: 11px; }

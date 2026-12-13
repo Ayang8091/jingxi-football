@@ -61,15 +61,6 @@ jobs:
             echo "昨日无赛果文件，跳过准确率"
           fi
 
-      - name: 6. 截图投喂复盘
-        continue-on-error: true
-        run: |
-          if [ -f api/inbox/linked.json ]; then
-            node tools/inbox-review.js || echo "截图投喂复盘失败"
-          else
-            echo "无联动数据，跳过"
-          fi
-
       - name: 7. 昨日串关复盘
         continue-on-error: true
         run: |
@@ -118,7 +109,4 @@ jobs:
           fi
           if [ -f api/accuracy.json ]; then
             node -e "var d=require('./api/accuracy.json');console.log('accuracy:',d.businessDate,d.hit+'/'+d.total)"
-          fi
-          if [ -f api/inbox/review.json ]; then
-            node -e "var d=require('./api/inbox/review.json');console.log('inbox-review:',d.businessDate,d.summary.hit+'/'+d.summary.judged)"
           fi

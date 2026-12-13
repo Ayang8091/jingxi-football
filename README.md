@@ -65,30 +65,29 @@ https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry
 - 接入后自动切换为**实时模式**：λ 由赔率去水后的市场隐含概率反解，全部概率/EV 仍由模型实时计算；缺少 xG / 伤停 / 交锋 / 亚指的字段以占位说明如实降级，不显示假数据。
 - 接口不可用时自动回退（优先展示上次成功的实时快照），数据缓存于 localStorage，刷新失败仍可离线浏览。
 
-### 截图投喂数据池（各网站赛果/预测截图）
+### 截图预测清单（独立的截图识读线）
 
-原端口机制已下线（足彩狗数据不完整、映射端口为同源数学变换）。现由独立入口 `inbox.html` 承接「上传 → OCR 原文存档 → 官方赛程骨架点选复核 → 联动写入 + 快照池 → 各栏目展示 → 次日复盘」全流程。投喂窗独立，但数据联动全站；官方实时入口不受影响。
+`inbox.html` 是一条**与官方数据完全分开的识读线**：把当天的整张竞彩预测截图丢进来，像识别身份证一样读出
+**日期 / 场次编号 / 场子名称 / 主客队 / 各玩法预测结果**，再按官方「赛事预测清单」的骨架逐场对位。
 
 | 环节 | 实现 | 产物 |
 | --- | --- | --- |
-| 上传入口 | `inbox.html` + `assets/js/pages-inbox.js`，`POST /api/inbox/upload`（base64） | `api/inbox/uploads/` |
-| OCR 存档 | `tools/inbox_ocr.py`（Vision）由 `tools/inbox-ocr.js` 编排，原文逐行存档供核对 | `api/inbox/recognized/<id>.json` |
-| 批量联动复核 | 按官方 `subMatchList` 生成 20 行骨架，逐场点选「胜平负/总进球/半全场」；`POST /api/inbox/link` | `api/inbox/linked.json` |
-| 快照池 | `tools/inbox-link.js` 每次保存只追加一份不可变批次快照（含原图哈希、OCR 原文、三列预测） | `api/inbox/snapshots/*.json` |
-| 栏目联动 | 首页赛事清单按 `matchNumStr` 加「外部 胜/2球/胜胜」角标；导出图页脚标注来源；合规页列三类隔离数据源 | — |
-| 次日复盘 | `tools/inbox-review.js` 按比赛编号取官方开奖判三列命中；`POST /api/inbox/review-run` | `api/inbox/review.json` |
-| 统计分析 | `tools/inbox-analyze.js`，仅统计归档数据 | `api/inbox/stats.json` |
+| 截图识读 | 视觉模型逐场识读（中文队名 + 数字编号一起读，这是场次匹配的保障；本机 Vision OCR 对小程序字体失效，实测置信度 0.007） | — |
+| 写入清单 | `tools/shot-import.js --date <业务日> --rows <识读结果.json>`，按编号 + 主客队双向对齐 | `api/inbox/shot-<日期>.json`（`status: draft`） |
+| 清单索引 | 由同一脚本维护，页面按日期倒序列出 | `api/inbox/shots.json` |
+| 人工核准 | `inbox.html` 可编辑表格：逐格改预测结果，值里带「让」字自动归让球玩法 | 本机 `localStorage`（`jx.shot.v1`） |
+| 确认联动 | 按「确认并联动」后 `status` 变 `confirmed`，串关模拟「数据来源」才可切到截图清单；有「撤销确认」后门 | 同上，可「导出 JSON」交回仓库长期生效 |
+| 串关联动 | `sim.html` 顶部「数据来源：官方推荐（默认）/ 截图预测清单」 | — |
 
-**隔离边界**：投喂链路**只读**官方 `api/snapshot.json` 的比赛编号/队名/联赛与开奖结果；**绝不写回** `api/snapshot.json`、`api/accuracy.json`、`api/sim-review.json`。官方实时赛程、赔率与昨日复盘独立运行。总账见 `api/inbox/manifest.json`。
+**口径（重要）**：
+- 截图里有的玩法**照搬**——一格两个结果就留两个，不压缩成「概率最高一条」；
+- 截图没给的玩法**留空不补**，不猜；
+- 值里带「让」字归**让球胜平负**，不带归标准胜平负；
+- 截图**没有赔率**，赔率一律取官方 SP；
+- **草稿（draft）绝不联动**：没按确认之前，串关模拟不会使用这份清单。
 
-**两种运行模式**：
-
-- 本地（全功能）：`node tools/inbox-server.js`，访问 `http://127.0.0.1:8100/inbox.html`。
-- 静态托管（只读）：上传/点选/复盘按钮禁用，展示已归档的 `linked.json` / `review.json` / `stats.json`；这些文件随站点发布。
-
-**OCR 口径（重要）**：Vision 对「今日看点」这类艺术字渐变表格的整图/表头/单元格识别均输出乱码（实测不确定行 100%），放大灰度也无收益。因此不承诺全自动识别；改为**以官方赛程为骨架、按场次点选复核**，OCR 原文仅作对照参考。低置信度标记与人工复核能力保留，不构成任何投注建议。
-
-回归验证：上传 → OCR 存档 → 20 场点选联动 → 快照池 → 首页角标/导出署名 → 次日复盘（实测判定 12 项命中 5 项）全链路跑通，测试数据已清理。
+**隔离边界**：截图链路只读官方赛程编号 / 队名 / 联赛与赔率，**绝不写回** `api/snapshot.json`、
+`api/accuracy.json`、`api/sim-review.json`。官方实时赛程、赔率与昨日复盘独立运行。
 
 ### 串关搭配栏目
 
