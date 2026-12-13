@@ -32,7 +32,7 @@ var ROOT = __dirname;
 var UPSTREAM = (process.env.JX_UPSTREAM || 'https://jingxi-football-72579.app.workbuddy.host').replace(/\/+$/, '');
 var KEY = process.env.JX_KEY || 'wbpk_bUoKB3Q5pqs72HNgrRIBUI_eDDe7BZLsLrXKJKZKHhRhsFHY1Jx9NRW';
 var ALLOW = (process.env.JX_ALLOW_ORIGINS ||
-  'https://ayang8091.github.io,https://www.ayang8091.github.io').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  'https://ayang8091.github.io,https://www.ayang8091.github.io,null').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 var MAX_BODY = 8 * 1024 * 1024;
 var RL_WINDOW = 10 * 60 * 1000, RL_MAX = 40;
 
@@ -159,6 +159,7 @@ function serveStatic(req, res, pathname) {
     var ext = path.extname(f).toLowerCase();
     var type = MIME[ext] || 'application/octet-stream';
     var isHtml = ext === '.html' || ext === '.htm';
+    cors(req, res);                       /* 数据文件也要能被网页端跨域取 */
     res.writeHead(200, {
       'Content-Type': type,
       'Cache-Control': isHtml ? 'no-cache' : 'public, max-age=300'
@@ -179,9 +180,11 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
-  if (pathname.indexOf('/api/') === 0) {
+  /* 只接管「识读接口」；api/*.json 这些数据文件照旧按静态文件发出去，
+     这样 App / 网页都能把这里当成 GitHub 仓库的镜像来取数 */
+  if (pathname.indexOf('/api/llm/') === 0 || pathname === '/api/health') {
     var ok = cors(req, res);
-    /* 浏览器里只允许白名单来源；非浏览器（服务端/本机）没有 Origin，照常放行 */
+    /* 浏览器里只允许白名单来源；非浏览器（服务端/本机/App 本地页）没有 Origin 或为 null，照常放行 */
     if (req.headers.origin && !ok) { send(res, 403, { error: { code: 'origin_denied', message: '来源不在白名单' } }); return; }
     if (!allow(clientIp(req))) { send(res, 429, { error: { code: 'rate_limited', message: '太频繁了，稍后再试' } }); return; }
 

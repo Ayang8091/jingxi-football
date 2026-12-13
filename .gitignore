@@ -27,3 +27,4 @@ android/keystore/
 *.apk
 *.jks
 android/build-error.md
+android/app/src/main/assets/web/

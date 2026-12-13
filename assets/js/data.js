@@ -18,15 +18,9 @@
        数据仍由 GitHub Actions 每天写入仓库，所以改从仓库原始文件取。
    所有 api/ 取数统一走 window.JX_BASE 前缀，只有这一处判断。
    -------------------------------------------------------------------------- */
-window.JX_BASE = (function () {
-  var h = (location.hostname || '');
-  if (/\.workbuddy\.host$/.test(h)) {
-    /* 云托管副本：数据仍由 GitHub Actions 每天写入仓库 → 从 Pages 原件取（带 CORS *）。
-       不用 raw.githubusercontent：国内网络经常不可达。 */
-    return 'https://ayang8091.github.io/jingxi-football/';
-  }
-  return '';
-})();
+/* 取数根路径一律留空：页面内所有 api/*.json 都写成相对路径，
+   由 net.js 负责多源解析（内置/同源 → 云端后端 → GitHub Pages → 本机缓存）。*/
+window.JX_BASE = '';
 
 window.JX_DATA = (function () {
   'use strict';

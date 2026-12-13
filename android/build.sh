@@ -47,6 +47,18 @@ echo "build-tools=$BT_VER  platform=$(basename $(dirname $PLATFORM))"
 echo "== 清理"
 rm -rf "$BUILD"; mkdir -p "$BUILD/res" "$BUILD/gen" "$BUILD/cls" "$BUILD/dex" "$DIST"
 
+echo "== 0/6 把网页打进 App（界面本地化，只有数据走网络）"
+WEB="$APP/assets/web"
+rm -rf "$WEB"
+mkdir -p "$WEB/assets" "$WEB/api/inbox"
+cp "$ROOT"/*.html "$WEB"/
+cp "$ROOT/manifest.webmanifest" "$WEB"/ 2>/dev/null || true
+cp -r "$ROOT/assets/css" "$ROOT/assets/js" "$WEB/assets"/
+cp "$ROOT"/assets/icon-*.png "$WEB/assets/" 2>/dev/null || true
+cp "$ROOT"/api/*.json "$WEB/api/" 2>/dev/null || true
+cp "$ROOT"/api/inbox/*.json "$WEB/api/inbox/" 2>/dev/null || true
+echo "   内置页面 $(ls "$WEB"/*.html | wc -l | tr -d ' ') 个，数据快照 $(du -sh "$WEB/api" | cut -f1)"
+
 echo "== 1/6 编译资源（aapt2 compile）"
 "$BT/aapt2" compile --dir "$APP/res" -o "$BUILD/res.zip"
 

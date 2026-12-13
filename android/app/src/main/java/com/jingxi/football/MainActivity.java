@@ -42,8 +42,9 @@ import java.io.OutputStream;
  */
 public class MainActivity extends Activity {
 
-    /** 唯一入口：GitHub Pages 站点（与网页端完全同一份代码、同一份数据） */
-    private static final String HOME = "https://ayang8091.github.io/jingxi-football/";
+    /** 入口：**装在 App 里的本地页面**（assets/web）。界面不依赖任何域名，
+     *  只有 api/*.json 这些数据才走网络，由 net.js 多源兜底。 */
+    private static final String HOME = "file:///android_asset/web/index.html";
     private static final int REQ_FILE = 1001;
 
     private WebView web;
@@ -155,7 +156,11 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setDefaultTextEncodingName("utf-8");
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setAllowFileAccess(false);
+        /* 页面全在 assets 里：必须允许 file:// 读取本地资源，
+           并允许本地页直接取 https 数据（否则 WebView 会以跨域为由拦掉） */
+        s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
