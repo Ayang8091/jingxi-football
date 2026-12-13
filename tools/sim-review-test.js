@@ -165,30 +165,81 @@ if (JSDOM) {
         assert.ok(body.innerHTML.indexOf('历史批次') > -1, '未标记历史批次');
         assert.ok(body.innerHTML.indexOf('对 <b>') === -1, '历史批次不应展示复盘统计');
       });
+      var POOL = {
+        '2043393': { matchId: 2043393, no: '周五004', name: 'Team A vs Team B', legs: [] },
+        '2043396': { matchId: 2043396, no: '周五007', name: 'Team C vs Team D', legs: [] },
+        '2043401': { matchId: 2043401, no: '周五012', name: 'Team E vs Team F', legs: [] }
+      };
+      function note(sp, a, b, hits, hit) {
+        return { sp: sp, p: 0.17, legs: [a, b], legHits: hits, hit: hit, src: 'accuracy' };
+      }
+      var L = function (mid, no, play, sel) { return [String(mid), no, play, sel]; };
       w.JX.setSimReview({
         businessDate: YD, accuracyDate: YD, computedAt: YD + 'T12:00:00Z',
-        hit: 1, total: 2, rate: 0.5, snapshotParamSets: 1, matchCount: 2,
-        legPool: {
-          '2043393': { matchId: 2043393, no: '周五004', name: 'Team A vs Team B', legs: [] },
-          '2043396': { matchId: 2043396, no: '周五007', name: 'Team C vs Team D', legs: [] }
-        },
+        hit: 1, total: 3, rate: 1 / 3, snapshotParamSets: 3, matchCount: 3,
+        legPool: POOL,
         byCombo: {}, byK: {}, byRange: {}, paramStats: [],
-        paramDetails: [{
-          combo: 'had', comboLabel: '胜平负组合', k: 2, lo: 3, hi: 5, day: 'today', count: 2, hit: 1, total: 2, rate: 0.5,
-          combos: [
-            { sp: 4.6, p: 0.17, legs: [['2043393','周五004','胜平负',['主胜']],['2043396','周五007','胜平负',['客胜']]], legHits: [true,true], hit: true, src: 'accuracy' },
-            { sp: 3.2, p: 0.15, legs: [['2043393','周五004','胜平负',['主胜']],['2043396','周五007','胜平负',['主胜']]], legHits: [true,false], hit: false, src: 'accuracy' }
-          ]
-        }],
+        paramDetails: [
+          /* 胜平负 · 2 串 1 · 全部：2 注 1 中 */
+          {
+            combo: 'had', comboLabel: '胜平负组合', k: 2, lo: 3, hi: 999999, day: 'today',
+            count: 2, hit: 1, total: 2, rate: 0.5,
+            combos: [
+              note(4.6, L(2043393, '周五004', '胜平负', ['主胜']), L(2043396, '周五007', '胜平负', ['客胜']), [true, true], true),
+              note(3.2, L(2043393, '周五004', '胜平负', ['主胜']), L(2043396, '周五007', '胜平负', ['主胜']), [true, false], false)
+            ]
+          },
+          /* 总进球 · 2 串 1 · 全部：1 注 0 中 */
+          {
+            combo: 'ttg', comboLabel: '总进球组合', k: 2, lo: 3, hi: 999999, day: 'today',
+            count: 1, hit: 0, total: 1, rate: 0,
+            combos: [
+              note(6.8, L(2043401, '周五012', '总进球', ['2球', '3球']), L(2043396, '周五007', '总进球', ['1球', '2球']), [true, false], false)
+            ]
+          },
+          /* 胜平负 · 2 串 1 · 3~5：另一档口径，用于验证切换不复用其它档 */
+          {
+            combo: 'had', comboLabel: '胜平负组合', k: 2, lo: 3, hi: 5, day: 'today',
+            count: 1, hit: 0, total: 1, rate: 0,
+            combos: [
+              note(3.9, L(2043393, '周五004', '胜平负', ['主胜']), L(2043396, '周五007', '胜平负', ['主胜']), [true, false], false)
+            ]
+          }
+        ],
         sampleHits: [], sampleMisses: []
       });
       function clickSel(sel) { var el = w.document.querySelector(sel); if (el) el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); }
-      clickSel('[data-scombo="had"]'); clickSel('[data-sk="2"]'); clickSel('[data-srange="3-5"]');
-      ok('逐注表格渲染（联动当前参数）', function () {
-        assert.ok(body.innerHTML.indexOf('串关明细（逐腿对照昨日赛果）') > -1, '逐注表缺失');
-        assert.ok(body.innerHTML.indexOf('✓ 对') > -1, '命中徽章缺失');
-        assert.ok(body.innerHTML.indexOf('✗ 错') > -1, '未中徽章缺失');
-        assert.ok(body.innerHTML.indexOf('今日预测页') > -1, '联动说明缺失');
+      ok('1:1 对照：6 种固定搭配逐项 + 合计条', function () {
+        var grps = w.document.querySelectorAll('.rv-grp');
+        assert.ok(grps.length >= 6, '应渲染 6 行玩法，实际 ' + grps.length);
+        assert.ok(body.innerHTML.indexOf('6 种玩法合计') > -1, '缺少合计条');
+        assert.ok(body.innerHTML.indexOf('胜平负组合') > -1, '缺少胜平负组合');
+        assert.ok(body.innerHTML.indexOf('让球+总进球组合') > -1, '缺少让球+总进球组合行');
+        assert.ok(body.innerHTML.indexOf('未生成快照注集') > -1, '缺快照的玩法应显式说明');
+      });
+      ok('默认口径 = 2 串 1 · 全部，且不跟随今日预测参数', function () {
+        assert.ok(body.innerHTML.indexOf('2 串 1 · 全部（3 倍以上）') > -1, '默认口径标题不对');
+        assert.ok(body.innerHTML.indexOf('命中 <b>1</b> / 判定 <b>3</b> 注') > -1, '合计命中/判定不对');
+        assert.ok(body.innerHTML.indexOf('33.3%') > -1, '合计命中率应为 1/3');
+      });
+      ok('逐注明细默认折叠（不把全部注摊在页面上）', function () {
+        var det = w.document.querySelector('.rv-grp');
+        assert.strictEqual(det.tagName.toLowerCase(), 'details');
+        assert.ok(!det.hasAttribute('open'), '明细不应默认展开');
+        assert.ok(det.querySelector('.rv-detail'), '展开区应含逐注表');
+        assert.ok(det.querySelectorAll('.rv-detail tbody tr').length === 2, '胜平负应含 2 注');
+      });
+      ok('切换复盘口径只看该档快照，不回退其它档', function () {
+        clickSel('[data-rvrange="3-5"]');
+        assert.ok(body.innerHTML.indexOf('rv-fallback') === -1, '精确命中时不应出现回退提示');
+        assert.ok(body.innerHTML.indexOf('命中 <b>0</b> / 判定 <b>1</b> 注') > -1, '3~5 档合计应为 0/1');
+        clickSel('[data-rvrange="3-999999"]');
+        assert.ok(body.innerHTML.indexOf('命中 <b>1</b> / 判定 <b>3</b> 注') > -1, '切回全部应恢复 1/3');
+      });
+      ok('无该口径快照时显式提示，不静默改', function () {
+        clickSel('[data-rvk="4"]');
+        assert.ok(body.innerHTML.indexOf('rv-fallback') > -1, '缺少显式切换提示');
+        clickSel('[data-rvk="2"]');
       });
       ok('导出结果图片按钮存在', function () {
         assert.ok(w.document.querySelector('[data-rvexport]'), '缺少昨日复盘导出按钮');
@@ -196,11 +247,6 @@ if (JSDOM) {
       ok('导出 PNG 可生成', function () {
         var url = w.JX.reviewExportDataURL();
         assert.ok(url && url.indexOf('data:image/png') === 0, '导出 PNG 失败');
-      });
-      ok('参数联动：切到无快照区间自动回退最近注集', function () {
-        clickSel('[data-srange="25-50"]');
-        assert.ok(body.innerHTML.indexOf('rv-fallback') > -1, '未触发区间回退');
-        assert.ok(body.innerHTML.indexOf('串关明细（逐腿对照昨日赛果）') > -1, '回退后仍应有逐注表');
       });
       finish();
     } catch (e) { errors.push('前端联动 — ' + e.message); finish(); }

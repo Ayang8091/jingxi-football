@@ -747,3 +747,24 @@ input[type="checkbox"][data-leg] {
 .rv-res.no { background:var(--win-soft); color:var(--win); border:1px solid #f3c9c9; }
 .rv-res.pend { background:var(--panel-2); color:var(--ink-3); border:1px solid var(--line); }
 .rv-fallback { margin:12px 16px 0; padding:9px 13px; background:var(--warn-soft); border:1px solid #eed9a8; border-radius:var(--r-sm); font-size:12px; color:var(--warn); }
+
+/* ---------- 昨日复盘 · 1:1 快照对照（6 种固定搭配，逐项可展开） ---------- */
+.rv-grp { border:1px solid var(--line); border-radius:var(--r); background:var(--panel); margin-bottom:10px; overflow:hidden; }
+.rv-grp-h { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; padding:12px 14px; cursor:pointer; list-style:none; }
+.rv-grp-h::-webkit-details-marker { display:none; }
+.rv-grp[open] > .rv-grp-h { background:var(--panel-2); border-bottom:1px solid var(--line); }
+.rv-grp-n { font-size:13.5px; font-weight:800; color:var(--ink); min-width:132px; }
+.rv-grp-v { font-family:var(--mono); font-size:22px; font-weight:800; line-height:1.1; min-width:74px; }
+.rv-grp-v.pos { color:var(--lose); } .rv-grp-v.neg { color:var(--win); } .rv-grp-v.muted { color:var(--ink-3); }
+.rv-grp-s { font-size:12px; color:var(--ink-2); }
+.rv-grp-i { margin-left:auto; font-size:11.5px; color:var(--ink-3); white-space:nowrap; }
+.rv-grp-b { padding:10px 14px 12px; }
+.rv-grp-sum { background:var(--panel-2); border-color:#cfdae8; }
+.rv-grp-sum .rv-grp-h { cursor:default; }
+.rv-grp-na { background:var(--panel-2); border-style:dashed; }
+.rv-grp-na .rv-grp-h { cursor:default; }
+@media (max-width:720px){
+  .rv-grp-n { min-width:0; }
+  .rv-grp-s { flex:1 1 100%; }
+  .rv-grp-i { margin-left:0; }
+}
