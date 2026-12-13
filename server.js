@@ -70,12 +70,24 @@ function clientIp(req) {
    顶回去（页面提示「当前域名不在白名单」）。回环地址只可能是这台机器自己，
    所以直接放行：127.0.0.1 / localhost / [::1]，端口不限。 */
 var LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
-function allowedOrigin(o) {
-  return !!o && (ALLOW.indexOf(o) > -1 || LOOPBACK.test(o));
+/* 云托管的应用域名每次都可能是新沙箱（jingxi-football-xxxxx.app.workbuddy.host），
+   写死在白名单里必然过期 —— 过期后的线上表现就是「识读不了图片：
+   当前域名不在白名单」。页面和 /api 本来就同源，浏览器一定带自己的 Origin，
+   所以「Origin == 本次请求的 Host」直接放行。 */
+function selfOrigin(req) {
+  var h = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (!h) return '';
+  var proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() || 'https';
+  return proto + '://' + h;
+}
+function allowedOrigin(o, req) {
+  if (!o) return false;
+  if (ALLOW.indexOf(o) > -1 || LOOPBACK.test(o)) return true;
+  return !!(req && o === selfOrigin(req));
 }
 function cors(req, res) {
   var o = req.headers.origin || '';
-  if (allowedOrigin(o)) {
+  if (allowedOrigin(o, req)) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
