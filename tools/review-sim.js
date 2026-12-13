@@ -27,6 +27,11 @@ var SNAP_DIR = path.join(ROOT, 'api', 'cache', 'sim-snapshots');
 var RESULT_DIR = path.join(ROOT, 'api', 'cache', 'results');
 var OUT = path.join(ROOT, 'api', 'sim-review.json');
 
+/* 只复盘「赛前页面实际展示」的注数：显示多少就判多少。
+   旧快照每组存了 50 注，这里统一裁到前 15 注 —— 前 N 注与页面 shown 同序，
+   多出来的 35 注用户赛前没看见，不能算进命中率分母。 */
+var SHOW_N = 15;
+
 var argv = process.argv.slice(2);
 function argOf(f) { var i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; }
 var date = argOf('--date');
@@ -121,21 +126,24 @@ function main() {
   var paramStats = [], paramDetails = [];
   var sampleHits = [], sampleMisses = [];
 
-  /* 只复盘与今日预测页昨日赛果联动的 6 种固定搭配；玩法混合/手动混合不在范围 */
-  var REVIEW_COMBOS = { had: 1, hhad: 1, ttg: 1, had_hhad: 1, had_ttg: 1, hhad_ttg: 1 };
+  /* 复盘覆盖 6 种固定搭配 + 玩法混合（mix3）；手动混合取决于当日人工勾选，快照里没有注集 */
+  var REVIEW_COMBOS = { had: 1, hhad: 1, ttg: 1, had_hhad: 1, had_ttg: 1, hhad_ttg: 1, mix3: 1 };
   snap.params.forEach(function (p) {
     if (!REVIEW_COMBOS[p.combo]) return;
-    var ps = { combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi, hit: 0, total: 0 };
+    var pSort = p.sortBy || 'p', pReuse = (p.maxReuse === undefined ? 3 : p.maxReuse);
+    var ps = { combo: p.combo, comboLabel: p.comboLabel, k: p.k, sortBy: pSort, maxReuse: pReuse, lo: p.lo, hi: p.hi, hit: 0, total: 0 };
     var pd = {
-      combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi,
-      day: p.day, count: p.count, hit: 0, total: 0, combos: []
+      combo: p.combo, comboLabel: p.comboLabel, k: p.k, sortBy: pSort, maxReuse: pReuse, lo: p.lo, hi: p.hi,
+      day: p.day, count: p.count, limit: SHOW_N,
+      cand: (p.pick && p.pick.total) || 0,     // 候选注数（选注前的全量组合数）
+      hit: 0, total: 0, combos: []
     };
     /* 先判对照注集：两套口径用同一份赛果判定，保证可比 */
     if (p.compare && (p.compare.base || p.compare.next)) {
       var cbs = { combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi,
         base: { hit: 0, total: 0, ret: 0 }, next: { hit: 0, total: 0, ret: 0 } };
       ['base', 'next'].forEach(function (side) {
-        (p.compare[side] || []).forEach(function (c) {
+        (p.compare[side] || []).slice(0, SHOW_N).forEach(function (c) {
           var jd2 = judgeCombo(c, results, hitMap);
           if (jd2.hit === null) return;
           cmp[side].total++; cbs[side].total++;
@@ -145,7 +153,7 @@ function main() {
       cmp.paramStats.push(cbs);
     }
 
-    (p.combos || []).forEach(function (c) {
+    (p.combos || []).slice(0, SHOW_N).forEach(function (c) {
       var jd = judgeCombo(c, results, hitMap);
       var j = jd.hit;
       /* 逐注明细：即使该注含无彩果腿（j=null）也保留，前端标注「待定」，与今日栏目同构展示 */
@@ -219,7 +227,7 @@ function main() {
   Object.keys(byRange).forEach(function (k) { byRange[k].rate = rate(byRange[k]); });
 
   var doc = {
-    _note: '串关模拟赛后复盘：赛前快照注集 vs 今日预测页「昨日」已判定命中（api/accuracy.json），腿任一命中即中、整注全中才中；逐注明细 paramDetails 供前端按参数过滤展示。',
+    _note: '串关模拟赛后复盘：赛前快照注集（= 页面展示的前 15 注，显示多少就快照多少）vs 今日预测页「昨日」已判定命中（api/accuracy.json），腿任一命中即中、整注全中才中；逐注明细 paramDetails 供前端按参数过滤展示。',
     businessDate: date,
     accuracyDate: accDoc.businessDate,
     computedAt: new Date().toISOString(),

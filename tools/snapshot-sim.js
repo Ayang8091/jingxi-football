@@ -8,7 +8,8 @@
          api/cache/sim-snapshots/<date>.json，供赛后 review-sim.js 复盘。
 
    每注压缩为：legs = [[matchId, 场次号, 玩法, [选项…]], …]，sp/p 保留。
-   每个参数组默认存前 TOP_N 注（EV 最高，即页面实际可见的模拟结果）。
+   每个参数组只存页面实际展示的 TOP_N 注（= pages-sim.js SHOW_N = 15）。
+   多存的注用户赛前没看见，算进复盘命中率就是虚的，所以不再存 50 注。
 
    用法：
      node tools/snapshot-sim.js                       # 快照快照里全部业务日
@@ -23,12 +24,12 @@ var jsdom = require('jsdom');
 var ROOT = path.join(__dirname, '..');
 var SNAPSHOT = path.join(ROOT, 'api', 'snapshot.json');
 var OUT_DIR = path.join(ROOT, 'api', 'cache', 'sim-snapshots');
-var TOP_N = 50;
+var TOP_N = 15;   // = 页面展示注数（pages-sim.js SHOW_N），显示多少就快照多少
 
 var argv = process.argv.slice(2);
 function argOf(f) { var i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; }
 var onlyDate = argOf('--date');
-if (argOf('--top')) TOP_N = Math.max(1, +argOf('--top') || 50);
+if (argOf('--top')) TOP_N = Math.max(1, +argOf('--top') || 15);
 
 function stubCanvas(win) {
   var proto = {
@@ -108,10 +109,14 @@ function main() {
     var JX = w.JX;
     if (!JX || !JX.simLast) { console.error('sim 引擎未就绪'); process.exit(1); }
     var days = ['today', 'tomorrow', 'after'];
-    /* 仅快照与今日预测推荐直接同源的 6 种固定搭配（玩法混合/手动混合不在联动复盘范围） */
-    var combos = ['had', 'hhad', 'ttg', 'had_hhad', 'had_ttg', 'hhad_ttg'];
+    /* 收录「模拟参数」卡里的全部关系因子（与页面控件一一对应）：
+       模式 × 关数 × 选注排序 × 单腿复用上限 × 赔率区间。
+       手动混合组合依赖用户当日勾选，脚本无法代选，单独排除并记录原因。 */
+    var combos = ['had', 'hhad', 'ttg', 'had_hhad', 'had_ttg', 'hhad_ttg', 'mix3'];
     var ks = [2, 3, 4];
-    var ranges = ['3-5', '5-8', '8-15', '15-25', '25-50', '50-999999', '3-999999'];
+    var sorts = ['p', 'ev'];
+    var reuses = [0, 2, 3, 5];
+    var ranges = ['3-5', '5-8', '8-15', '15-25', '25-50', '3-50', '50-999999', '3-999999'];
     var byDate = {};
 
     days.forEach(function (day) {
@@ -120,35 +125,42 @@ function main() {
         if (!click(w, '[data-scombo="' + combo + '"]')) return;
         ks.forEach(function (k) {
           if (!click(w, '[data-sk="' + k + '"]')) return;
-          ranges.forEach(function (rng) {
-            if (!click(w, '[data-srange="' + rng + '"]')) return;
-            var last = JX.simLast();
-            if (!last || !last.groups || !last.groups.length) return;
-            var d = last.groups[0].date || '';
-            if (!d || (onlyDate && d !== onlyDate)) return;
-            var g = (byDate[d] = byDate[d] || { groups: {}, params: [] });
-            /* 记录该业务日的场次腿池（原子预测），供复盘核对与追溯 */
-            last.groups.forEach(function (gg) {
-              g.groups[gg.matchId || gg.mid] = {
-                matchId: gg.matchId || '', no: gg.no, name: gg.name,
-                legs: (gg.legs || []).map(function (l) { return { play: l.play, sel: l.sel, sp: l.sp, p: Math.round(l.p * 10000) / 10000, src: l.src }; })
-              };
-            });
-            g.params.push({
-              day: day, combo: combo, comboLabel: last.cfg.l, k: k,
-              lo: last.lo, hi: last.hi,
-              count: (last.combos || []).length,
-              /* 记录选注口径：概率优先 + 单腿复用上限（复盘时据此说明为何是这些注） */
-              pick: last.pick ? {
-                sortBy: last.pick.sortBy, maxReuse: last.pick.maxReuse,
-                maxUsed: last.pick.maxUsed, total: last.pick.total
-              } : null,
-              /* 策略对照注集：旧口径（EV/不限复用）vs 新口径（概率/≤3），复盘时并排判定 */
-              compare: last.compare ? {
-                base: compactList(last.compare.base && last.compare.base.list),
-                next: compactList(last.compare.next && last.compare.next.list)
-              } : null,
-              combos: compact(last).combos
+          sorts.forEach(function (sortBy) {
+            if (!click(w, '[data-ssort="' + sortBy + '"]')) return;
+            reuses.forEach(function (reuse) {
+              if (!click(w, '[data-sreuse="' + reuse + '"]')) return;
+              ranges.forEach(function (rng) {
+                if (!click(w, '[data-srange="' + rng + '"]')) return;
+                var last = JX.simLast();
+                if (!last || !last.groups || !last.groups.length) return;
+                var d = last.groups[0].date || '';
+                if (!d || (onlyDate && d !== onlyDate)) return;
+                var g = (byDate[d] = byDate[d] || { groups: {}, params: [] });
+                /* 记录该业务日的场次腿池（原子预测），供复盘核对与追溯 */
+                last.groups.forEach(function (gg) {
+                  g.groups[gg.matchId || gg.mid] = {
+                    matchId: gg.matchId || '', no: gg.no, name: gg.name,
+                    legs: (gg.legs || []).map(function (l) { return { play: l.play, sel: l.sel, sp: l.sp, p: Math.round(l.p * 10000) / 10000, src: l.src }; })
+                  };
+                });
+                /* 策略对照注集只挂在默认档（概率 · ≤3）上，避免每个参数组都重复存两份 15 注 */
+                var isDefault = (sortBy === 'p' && reuse === 3);
+                g.params.push({
+                  day: day, combo: combo, comboLabel: last.cfg.l, k: k,
+                  sortBy: sortBy, maxReuse: reuse,
+                  lo: last.lo, hi: last.hi,
+                  count: (last.combos || []).length,
+                  pick: last.pick ? {
+                    sortBy: last.pick.sortBy, maxReuse: last.pick.maxReuse,
+                    maxUsed: last.pick.maxUsed, total: last.pick.total
+                  } : null,
+                  compare: (isDefault && last.compare) ? {
+                    base: compactList(last.compare.base && last.compare.base.list),
+                    next: compactList(last.compare.next && last.compare.next.list)
+                  } : null,
+                  combos: compact(last).combos
+                });
+              });
             });
           });
         });
@@ -162,7 +174,7 @@ function main() {
       var out = path.join(OUT_DIR, d + '.json');
       var gp = byDate[d];
       var doc = {
-        _note: '串关模拟结果快照：赛前由 snapshot-sim.js 遍历全部可点参数组合生成，赛后由 review-sim.js 复盘。',
+        _note: '串关模拟结果快照：赛前由 snapshot-sim.js 遍历「模拟参数」卡的全部关系因子（模式 × 关数 × 选注排序 × 单腿复用上限 × 赔率区间）生成，每组只存页面实际展示的 15 注；赛后由 review-sim.js 复盘。手动混合组合需当日人工勾选，无法代选，故不在快照范围。',
         businessDate: d,
         snapshottedAt: new Date().toISOString(),
         source: 'api/snapshot.json + sim.html 页面引擎',
