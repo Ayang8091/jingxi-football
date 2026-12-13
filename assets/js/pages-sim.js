@@ -451,7 +451,7 @@
     if (!host) return;
     if (state.day === 'review') {
       var rcfg = comboOf();
-      host.innerHTML = head(rcfg) + controls(rcfg) + reviewCard() + mathCard();
+      host.innerHTML = head(rcfg) + controlsLite() + reviewCard() + mathCard();
       bind();
       return;
     }
@@ -574,6 +574,26 @@
       '组合赔率区间 <b>3 倍以上自由预设（含 50 倍以上）</b>；选注<b>按命中概率降序</b>，并默认限制<b>单腿复用 ≤3 次</b>，避免一条胆选错导致大面积报废。' +
       '同一场比赛不可重复串联（竞彩规则），' +
       '联合概率为各腿腿概率相乘的独立性近似（腿内多结果按概率相加）。<b>模拟结果为结构参考，不是盈利承诺。</b></div>' +
+      '</div></div>';
+  }
+
+  /* 昨日复盘专用：只留日期切换。
+     复盘口径（玩法/关数/赔率区间）已在复盘卡内独立选择，这里再放一套参数只会让人以为能联动。 */
+  function controlsLite() {
+    var days = [
+      { k: 'review', l: '昨日复盘' },
+      { k: 'today', l: '今日' },
+      { k: 'tomorrow', l: '明日' },
+      { k: 'after', l: '后天' }
+    ];
+    return '<div class="card"><div class="card-h"><h3>栏目</h3>' +
+      '<span class="tiny muted">昨日复盘只看赛前快照与赛果的对照</span></div><div class="card-b">' +
+      '<div class="toolbar" style="margin:0;border:0;padding:0;background:none;flex-wrap:wrap">' +
+        '<div class="seg">' + days.map(function (d) {
+          return '<button data-sday="' + d.k + '" class="' + (d.k === state.day ? 'on' : '') + '">' + d.l + '</button>';
+        }).join('') + '</div></div>' +
+      '<div class="tiny muted mt16">复盘口径（6 种固定搭配 / 关数 / 赔率区间）在下方复盘卡内选择，' +
+      '与「今日」栏目的模拟参数互不影响；需要重新模拟请切到今日 / 明日 / 后天。</div>' +
       '</div></div>';
   }
 
@@ -936,13 +956,15 @@
         ' 注（含 ' + (g.combos.length - g.total) + ' 注待定）。命中率分母 = 判定注数，不是候选注数 ' + g.count + ' 注。</p></div></details>';
     }).join('');
 
+    var sumNet = sum.ret - sum.total;
     var sumBar = '<div class="rv-grp rv-grp-sum"><div class="rv-grp-h">' +
       '<span class="rv-grp-n">6 种玩法合计</span>' +
       '<span class="rv-grp-v ' + (totalRate === null ? 'muted' : tone(sum.hit, sum.total)) + '">' +
         (totalRate === null ? '—' : pct(sum.hit, sum.total)) + '</span>' +
       '<span class="rv-grp-s">命中 <b>' + sum.hit + '</b> / 判定 <b>' + sum.total + '</b> 注' +
-        ' · 快照 ' + sum.count + ' 注 · 返奖 <b>' + sum.ret.toFixed(2) + '</b> / 投注 ' + sum.total + '</span>' +
-      '<span class="rv-grp-i">—</span></div></div>';
+        ' · 快照 ' + sum.count + ' 注 · 返奖 <b>' + sum.ret.toFixed(2) + '</b> / 投注 ' + sum.total +
+        ' <b class="' + (sumNet >= 0 ? 'pos' : 'neg') + '">' + (sumNet >= 0 ? '+' : '') + sumNet.toFixed(2) + '</b></span>' +
+      '<span class="rv-grp-i">1:1 汇总</span></div></div>';
 
     lastReview = {
       yd: yd, k: k, lo: lo, hi: hi, pool: pool,
