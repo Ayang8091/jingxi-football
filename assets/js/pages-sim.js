@@ -855,6 +855,22 @@
     }
     var fbNote = eqNote;
 
+    /* 该档存在但一注都没有：多半是窄区间/高关数下没有可行搭配（如明日只有 5 场时 4 串 1）。
+       这不是漏存，要说清楚，并给一个换档按钮。 */
+    if (!group.combos || !group.combos.length) {
+      var anyAlt = doc.paramDetails.filter(function (d) {
+        return d.combo === state.combo && d.k === state.k && d.combos && d.combos.length;
+      }).sort(function (a, b) { return (b.hi - b.lo) - (a.hi - a.lo); })[0];
+      return title + '<div class="card-b center"><div class="rv-empty">' +
+        '<div class="rv-empty-t">这一档赛前没有生成任何搭配</div>' +
+        '<div class="rv-empty-s">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' +
+        U.esc(rvSortLabel(state.sortBy)) + ' · 单腿' + U.esc(rvReuseLabel(state.maxReuse)) + ' · ' + rangeLabel(lo, hi) +
+        '：在这个赔率区间内没有凑得出来的组合（赛场次或赔率分布不够），不是快照漏存。</div>' +
+        (anyAlt ? '<button class="btn-brand" data-srange="' + anyAlt.lo + '-' + anyAlt.hi + '" style="margin-top:12px">换到「' +
+          rangeLabel(anyAlt.lo, anyAlt.hi) + '」看看</button>' : '') +
+        '</div></div></div>' + compareCard(doc);
+    }
+
     /* 缓存当前注集，供导出按钮使用 */
     lastReview = { group: group, pool: pool, comboLabel: comboLabel, k: state.k,
       sortBy: state.sortBy, maxReuse: state.maxReuse,
