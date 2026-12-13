@@ -80,7 +80,8 @@ const sleep = ms => new Promise(s => setTimeout(s, ms));
   const localHead = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   if (BASE === localHead) { console.log('远程已与本地一致，无需推送'); return; }
 
-  const diff = execFileSync('git', ['diff', '--name-status', DIFF_BASE || BASE, 'HEAD'], { encoding: 'utf8' }).trim();
+  /* core.quotepath=false：中文路径在 git diff 中默认被转义成 "\347\275..." 导致 readFileSync ENOENT */
+  const diff = execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--name-status', DIFF_BASE || BASE, 'HEAD'], { encoding: 'utf8' }).trim();
   if (!diff) { console.log('本地与远程基线无差异'); return; }
 
   const changes = diff.split('\n').map(line => {
