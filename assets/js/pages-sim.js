@@ -93,7 +93,9 @@
     shotState.loading = false;
     if (!global.JX.shot) { shotState.tried = true; return; }
     shotState.loading = true;
-    global.JX.shot.load(dt).then(function (doc) {
+    /* 唯一数据源：只取「已确认」的批次，草稿和其它批次一律不进腿池 */
+    var pick = global.JX.shot.loadForSim || global.JX.shot.load;
+    pick.call(global.JX.shot, dt).then(function (doc) {
       shotState.loading = false;
       shotState.tried = true;
       shotState.doc = doc || null;

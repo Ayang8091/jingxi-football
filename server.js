@@ -65,9 +65,17 @@ function clientIp(req) {
 }
 
 /* ------------------------------------------------------------------ CORS */
+/* 本机调试（npm start → http://127.0.0.1:3000）也是「浏览器直连」，
+   会带上自己的 Origin。以前只放行线上域名，本地预览点识读就被 403 origin_denied
+   顶回去（页面提示「当前域名不在白名单」）。回环地址只可能是这台机器自己，
+   所以直接放行：127.0.0.1 / localhost / [::1]，端口不限。 */
+var LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
+function allowedOrigin(o) {
+  return !!o && (ALLOW.indexOf(o) > -1 || LOOPBACK.test(o));
+}
 function cors(req, res) {
   var o = req.headers.origin || '';
-  if (ALLOW.indexOf(o) > -1) {
+  if (allowedOrigin(o)) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');

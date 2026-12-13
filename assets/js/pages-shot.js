@@ -77,6 +77,8 @@
     var ms = (D && D.matches) || [];
     var dayKey = (date === bjDate()) ? 'today' : null;
     return ms.filter(function (m) {
+      /* 已开赛的一律不进骨架：早场开打后补传的图，只留没开打的 */
+      if (S.started && S.started(m)) return false;
       if (m.businessDate === date) return true;
       if (dayKey && m.day === dayKey) return true;
       return false;
@@ -162,6 +164,7 @@
       '<div class="wrap" style="padding-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
       '<span class="tiny muted">清单日期</span>' +
       '<select class="shot-sel" id="shot-date">' + (opts || '<option value="">（暂无清单）</option>') + '</select>' +
+      batchSel() +
       '<button class="btn-ghost" data-shot-reload>刷新清单</button>' +
       '<span class="tiny muted">数据文件 <code>api/inbox/shot-' + U.esc(state.date || 'YYYY-MM-DD') + '.json</code></span>' +
       '</div>';
@@ -244,6 +247,59 @@
       '</div></div></div>';
   }
 
+  /* 同一日期可能并存多个识读批次：这里选择「当前查看/联动」的那一份 */
+  function batchSel() {
+    if (!state.doc || !state.doc.batchId) return '';
+    var list = S.batches(state.doc.date);
+    if (list.length < 2) return '<span class="tiny muted">批次 1/1</span>';
+    var opt = list.map(function (b, i) {
+      var d = String(b.createdAt || '').slice(5, 16).replace('T', ' ');
+      var tag = b.status === 'confirmed' ? ' 已确认' : '';
+      return '<option value="' + U.esc(b.id) + '"' + (b.id === state.doc.batchId ? ' selected' : '') + '>' +
+        '批次 ' + (list.length - i) + ' · ' + U.esc(d) + tag + '</option>';
+    }).join('');
+    return '<select class="shot-sel" id="shot-batch" title="每次识读都是一份独立批次，互不覆盖">' + opt + '</select>' +
+      '<button class="btn-ghost" data-shot-dropbatch title="只删这一份批次">删掉这批</button>';
+  }
+
+  function calTotals() {
+    var t = { rows: 0, sold: 0, ok: 0, miss: 0, bad: 0, unsold: 0, missPlays: {}, badPlays: {} };
+    (state.doc ? state.doc.rows : []).forEach(function (r) {
+      t.rows++;
+      var c = calOf(r);
+      t.sold += c.total; t.ok += c.ok;
+      t.miss += c.missing.length; t.bad += c.invalid.length; t.unsold += c.unsold.length;
+      c.missing.forEach(function (p) { t.missPlays[p] = (t.missPlays[p] || 0) + 1; });
+      c.invalid.forEach(function (p) { t.badPlays[p] = (t.badPlays[p] || 0) + 1; });
+    });
+    return t;
+  }
+
+  function calStrip() {
+    if (!state.doc || state.doc.status === 'empty') return '';
+    if (!calStripInner()) return '';
+    return '<div class="shot-acts" id="shot-cal" style="border-top:1px dashed var(--line)">' + calStripInner() + '</div>';
+  }
+
+  /* 只算里面的内容：改格子时要就地刷新（不整页重绘，光标不跳） */
+  function calStripInner() {
+    var t = calTotals();
+    if (!t.sold) return '';
+    var top = Object.keys(t.missPlays).sort(function (a, b) { return t.missPlays[b] - t.missPlays[a]; })
+      .map(function (p) { return p + ' ' + t.missPlays[p]; }).slice(0, 3).join('、');
+    var badTop = Object.keys(t.badPlays).map(function (p) { return p + ' ' + t.badPlays[p]; }).slice(0, 3).join('、');
+    var clean = !t.miss && !t.bad && !t.unsold;
+    return '<span class="tiny' + (clean ? ' muted' : '') + '">' +
+      (clean ? '✓ 逐格校准通过：' : '⚑ 逐格校准：') +
+      t.ok + '/' + t.sold + ' 格合规' +
+      (t.miss ? ' · 空 ' + t.miss + ' 格' + (top ? '（' + U.esc(top) + '）' : '') : '') +
+      (t.bad ? ' · 错值 ' + t.bad + ' 格' + (badTop ? '（' + U.esc(badTop) + '）' : '') : '') +
+      (t.unsold ? ' · 官方未开售却填了 ' + t.unsold + ' 格' : '') +
+      '</span><span class="spacer"></span>' +
+      '<button class="btn-ghost" data-shot-calib' + ((t.bad || t.unsold) ? '' : ' disabled') +
+      ' title="按官方口径：清掉官方没开卖的玩法、删掉不合法的值；空的格子无法凭空补，会列出来让人工核">按官方口径修正</button>';
+  }
+
   /* ------------------------------------------------------------ ② 核准表格 */
   function tableCard() {
     var d = state.doc;
@@ -259,6 +315,7 @@
           ? '尚未识读 · 预测列留空，上传截图后自动填入'
           : '直接改格子即可；多个结果用逗号分隔（如 <code>主胜,平局</code>）') + '</span></div>' +
       '<div class="card-b flush"><div class="scrollx"><table class="shot-tbl"><thead>' + head2 + '</thead><tbody id="shot-rows">' + rows + '</tbody></table></div></div>' +
+      calStrip() +
       '<div class="shot-acts">' +
         (ok
           ? '<button class="btn-ghost" data-shot-save>保存修改</button>' +
@@ -287,27 +344,46 @@
 
   function rowHTML(r) {
     var m = matchOf(r);
-    var chk = r.matched === false
-      ? '<span class="shot-chk bad">✗ 未匹配官方</span>'
-      : (r.nameMatched === false ? '<span class="shot-chk warn">⚠ 仅编号匹配</span>' : '<span class="shot-chk ok">✓ 名称一致</span>');
+    var cal = calOf(r);
     var cells = PLAYS.map(function (play) {
       var key = PLAY_OFFICIAL[play];
       var has = !r.official || r.official[key] !== false;
-      var val = (r.picks[play] || []).join(',');
-      var tip = spTip(m, play, r.picks[play]);
-      var cls = 'pk' + (val ? ' on' : '');
-      return '<td><input class="' + cls + '" data-pk="' + U.esc(r.no + '|' + play) + '"' +
+      var vals = r.picks[play] || [];
+      var val = vals.join(',');
+      var tip = spTip(m, play, vals);
+      var state = !has ? (vals.length ? 'unsold' : 'off')
+        : (!vals.length ? 'miss' : (vals.filter(function (v) { return !S.legal(play, v); }).length ? 'bad' : 'ok'));
+      var cls = 'pk' + (val ? ' on' : '') + (state === 'bad' ? ' bad' : '') + (state === 'miss' ? ' miss' : '');
+      var mark = state === 'bad' ? '⚠ ' : (state === 'miss' ? '· ' : '');
+      return '<td class="ct ct-' + state + '">' +
+        '<input class="' + cls + '" data-pk="' + U.esc(r.no + '|' + play) + '"' +
         ' value="' + U.esc(val) + '" placeholder="' + (has ? '—' : '官方未开') + '"' +
-        (has ? '' : ' disabled') + (tip ? ' title="' + U.esc(tip) + '"' : '') + '></td>';
+        (has ? '' : ' disabled') + (tip ? ' title="' + U.esc(tip) + '"' : '') + '>' +
+        (state === 'bad' ? '<i class="cell-bad" title="这个值不是「' + U.esc(play) + '」的合法选项">!</i>' : '') +
+        '</td>';
     }).join('');
-    return '<tr data-no="' + U.esc(r.no) + '"' + (r.matched === false ? ' class="unmatched"' : '') + '>' +
-      '<td class="shot-no">' + U.esc(r.matchNum || r.no) + '</td>' +
+
+    /* 核对列：不再只说「名称一致」，要报玩法覆盖与问题 */
+    var bits = [];
+    if (r.matched === false) bits.push('<span class="shot-chk bad">✗ 未匹配官方</span>');
+    else {
+      var head = cal.total ? (cal.ok + '/' + cal.total + ' 玩法') : '—';
+      var cls2 = cal.missing.length || cal.invalid.length || cal.unsold.length ? 'warn' : 'ok';
+      bits.push('<span class="shot-chk ' + cls2 + '">' +
+        (cls2 === 'ok' ? '✓ ' : '⚠ ') + head + '</span>');
+      if (cal.missing.length) bits.push('<span class="tiny muted">缺 ' + U.esc(cal.missing.join('、')) + '</span>');
+      if (cal.invalid.length) bits.push('<span class="tiny" style="color:var(--win)">错值 ' + U.esc(cal.invalid.join('、')) + '</span>');
+      if (cal.unsold.length) bits.push('<span class="tiny muted">未开售 ' + U.esc(cal.unsold.join('、')) + '</span>');
+    }
+    return '<tr data-no="' + U.esc(r.no) + '" data-batch="' + U.esc(state.doc && state.doc.batchId || '') + '"' +
+      (r.matched === false ? ' class="unmatched"' : '') + '>' +
+      '<td class="shot-no">' + U.esc(r.matchNum || (r.matched === false ? '—' : r.no)) + '</td>' +
       '<td class="num">' + U.esc(r.time || '—') + '</td>' +
       '<td>' + U.esc(r.league || '—') + '</td>' +
       '<td class="shot-team"><b>' + U.esc(r.home || '—') + '</b></td>' +
       '<td class="shot-team">' + U.esc(r.away || '—') + '</td>' +
       cells +
-      '<td>' + chk + (r.edited ? ' <span class="tiny muted">已手改</span>' : '') + '</td>' +
+      '<td>' + bits.join(' ') + (r.edited ? ' <span class="tiny muted">已手改</span>' : '') + '</td>' +
       '</tr>';
   }
 
@@ -377,6 +453,24 @@
       host.addEventListener('input', onCellInput);
     }
 
+    var bsel = U.byId('shot-batch');
+    if (bsel) bsel.addEventListener('change', function () {
+      var d = S.setActive(state.doc.date, this.value);
+      if (d) { state.doc = d; state.dirty = 0; render(); }
+    });
+
+    var dropBatch = host.querySelector('[data-shot-dropbatch]');
+    if (dropBatch) dropBatch.addEventListener('click', function () {
+      if (!global.confirm('只删掉当前这一份识读批次，其它批次和别人识读的结果都不受影响，确定？')) return;
+      state.doc = S.removeBatch(state.doc.date, state.doc.batchId);
+      state.dirty = 0;
+      flash('这一份批次已删除。', 'ok');
+      render();
+    });
+
+    var calib = host.querySelector('[data-shot-calib]');
+    if (calib) calib.addEventListener('click', doCalibrate);
+
     var save = host.querySelector('[data-shot-save]');
     if (save) save.addEventListener('click', function () { doSave(false); });
 
@@ -438,6 +532,14 @@
     row.edited = true;
     row.matched = true;
     t.classList.toggle('on', !!sels.length);
+    /* 立刻标红非法值 + 就地刷新校准条（不整页重绘，光标不跳） */
+    t.classList.toggle('bad', sels.some(function (v) { return !S.legal(play, v); }));
+    var cal = U.byId('shot-cal');
+    if (cal) {
+      cal.innerHTML = calStripInner();
+      var calBtn = cal.querySelector('[data-shot-calib]');
+      if (calBtn) calBtn.addEventListener('click', doCalibrate);
+    }
     state.dirty++;
     var dt = U.byId('shot-dirty');
     if (dt) dt.textContent = '有 ' + state.dirty + ' 处修改待保存';
@@ -447,6 +549,35 @@
     return (state.doc ? state.doc.rows : []).some(function (r) {
       return Object.keys(r.picks || {}).some(function (k) { return (r.picks[k] || []).length; });
     });
+  }
+
+  /* 按官方口径修正：官方没开卖的玩法清空；不合法的值删掉。
+     空的格子**不能凭空补**（截图没给就是没给），只列出来让人工核。 */
+  function doCalibrate() {
+    var d = state.doc;
+    if (!d || !d.rows) return;
+    var dropped = 0;
+    d.rows.forEach(function (r) {
+      PLAYS.forEach(function (p) {
+        var key = PLAY_OFFICIAL[p];
+        var sold = !r.official || r.official[key] !== false;
+        var vals = r.picks[p] || [];
+        if (!vals.length) return;
+        if (!sold) { delete r.picks[p]; dropped += vals.length; r.edited = true; return; }
+        var keep = vals.filter(function (v) { return S.legal(p, v); });
+        if (keep.length !== vals.length) {
+          dropped += vals.length - keep.length;
+          if (keep.length) r.picks[p] = keep; else delete r.picks[p];
+          r.edited = true;
+        }
+      });
+    });
+    var t = calTotals();
+    state.doc = S.saveRows(d.date, S.snapshotRows(d), d.batchId) || d;
+    state.dirty = 0;
+    flash('已按官方口径修正：删掉 ' + dropped + ' 个不该存在的值。' +
+      (t.miss ? '仍有 ' + t.miss + ' 格是空的（截图没给，不能凭空补），请人工核。' : '玩法已齐。'), 'ok');
+    render();
   }
 
   function doSave(confirmIt) {
@@ -463,12 +594,12 @@
     }
     var rows = S.snapshotRows(d);
     if (confirmIt) {
-      S.saveRows(d.date, rows);
-      state.doc = S.setStatus(d.date, 'confirmed', rows);
+      var saved = S.saveRows(d.date, rows, d.batchId) || d;
+      state.doc = S.setStatus(d.date, 'confirmed', saved.batchId) || saved;
       state.dirty = 0;
       flash('已确认并联动：' + rows.length + ' 场的截图结果现在可以在串关模拟里选作数据源了。', 'ok');
     } else {
-      state.doc = S.saveRows(d.date, rows);
+      state.doc = S.saveRows(d.date, rows, d.batchId) || d;
       state.dirty = 0;
       flash('已保存为草稿（未联动）。核准完成后记得按「确认并联动」。', 'ok');
     }
@@ -516,11 +647,16 @@
         }
         state.dates = (state.dates.indexOf(doc.date) < 0 ? [doc.date].concat(state.dates) : state.dates);
         state.date = doc.date;
-        state.doc = S.saveRows(doc.date, S.snapshotRows(doc)) || doc;
-        state.doc = S.setStatus(doc.date, 'draft');
+        /* 每次识读都是**新批次**：上一张图的结果原封不动留着，绝不覆盖 */
+        state.doc = S.addBatch(doc.date, S.snapshotRows(doc), {
+          source: 'cloud-vision',
+          image: { name: (f && f.name) || '', size: (f && f.size) || 0, at: new Date().toISOString() }
+        }) || doc;
         state.dirty = 0;
-        state.msg = '识读完成：' + doc.rows.length + ' 场，匹配官方 ' + doc.matchedCount +
-          ' 场。请逐场核对，确认无误后按「确认并联动」。';
+        state.msg = '识读完成：' + doc.rows.length + ' 场，匹配官方 ' + doc.matchedCount + ' 场' +
+          (doc.skipped ? '，已跳过 ' + doc.skipped + ' 场已开赛' : '') +
+          '。这是一份独立批次（编号 ' + String(state.doc.batchId || '').slice(-4) + '），不会影响之前的识读结果。' +
+          '请逐格核对后按「确认并联动」。';
         state.msgCls = 'ok';
         render();
       })
@@ -540,38 +676,78 @@
       (pct > 0 && pct < 100 ? '<div class="shot-bar"><i style="width:' + pct + '%"></i></div>' : '');
   }
 
-  /* 识别结果 → 清单文档（与官方赛程双向对齐） */
+  /* 识别结果 → 清单文档（与官方赛程双向对齐）
+     口径（用户确认版）：
+       · 图里没有编号 → 一律按「主队 + 客队」对位，编号由官方反查；
+       · 五个玩法键都要读，一格几个值就几个值，不合并、不挑「最可能」；
+       · 已开赛的场次直接丢弃（不写入、不联动）；
+       · 上一张图的结果绝不能被这一张改写 —— 每次识读是**新批次**。 */
+  function picksFrom(r) {
+    var out = {};
+    function put(play, raw) {
+      String(raw == null ? '' : raw).split(/[\/,，、;；|\s]+/).forEach(function (v) {
+        var val = normSel(play, v);
+        if (!val) return;
+        var target = S.playOfValue(val) || play;
+        if (PLAYS.indexOf(target) < 0) target = play;
+        var arr = out[target] || (out[target] = []);
+        if (arr.indexOf(val) < 0) arr.push(val);
+      });
+    }
+    if (r.plays && typeof r.plays === 'object') {
+      Object.keys(r.plays).forEach(function (p) { put(p, r.plays[p]); });
+    } else if (r.picks && typeof r.picks === 'object') {
+      Object.keys(r.picks).forEach(function (p) {
+        var v = r.picks[p];
+        put(p, Array.isArray(v) ? v.join('/') : v);
+      });
+    }
+    return out;
+  }
+
   function buildDocFrom(recog) {
     var ms = (D && D.matches) || [];
     function digits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
-    function findOff(no) {
-      for (var i = 0; i < ms.length; i++) {
-        if (digits(ms[i].no).slice(-3) === no) return ms[i];
-      }
-      return null;
-    }
     function sameName(official, given) {
       if (!official || !given) return false;
       var a = String(official), b = String(given);
       return a === b || a.indexOf(b) > -1 || b.indexOf(a) > -1;
     }
-    var rows = [];
-    recog.rows.forEach(function (r) {
-      var no = ('00' + digits(r.no)).slice(-3);
-      var off = findOff(no);
-      var okName = off && sameName(off.home && (off.home.short || off.home.name), r.home) &&
-        sameName(off.away && (off.away.short || off.away.name), r.away);
+    function findOff(r) {
+      if (r.home && r.away) {
+        for (var j = 0; j < ms.length; j++) {
+          var m = ms[j];
+          if (sameName(m.home && (m.home.short || m.home.name), r.home) &&
+            sameName(m.away && (m.away.short || m.away.name), r.away)) return m;
+        }
+      }
+      if (r.no) {
+        var no = ('00' + digits(r.no)).slice(-3);
+        for (var i = 0; i < ms.length; i++) {
+          if (digits(ms[i].no).slice(-3) === no) return ms[i];
+        }
+      }
+      return null;
+    }
+
+    var rows = [], skipped = 0, un = 0;
+    (recog.rows || []).forEach(function (r) {
+      var off = findOff(r);
+      if (off && S.started && S.started(off)) { skipped++; return; }
+      /* 没对上官方的场次没有编号：给一个 u1/u2… 的内部键，
+         否则每行都叫 "00"，台面上的格子会撞 data-pk，改 A 行其实改的是 B 行 */
+      var key = off ? String(digits(off.no)).slice(-3) : ('u' + (++un));
       rows.push({
-        no: no,
-        matchNum: off ? off.no : ('周日' + no),
+        no: key,
+        matchNum: off ? off.no : '',
         matchId: off ? off.matchId : null,
         league: (off && off.league) || r.league || '',
         time: (off && off.kickoff) || r.time || '',
         home: (off && (off.home.short || off.home.name)) || r.home || '',
         away: (off && (off.away.short || off.away.name)) || r.away || '',
-        picks: normPicks(r.picks),
-        matched: !!(off && (okName || !r.home)),
-        nameMatched: !!okName,
+        picks: picksFrom(r),
+        matched: !!off,
+        nameMatched: !!off && !!r.home,
         official: off ? {
           hasHad: !!(off._raw && off._raw.had && off._raw.had.h),
           hasHhad: !!(off._raw && off._raw.hhad && off._raw.hhad.h),
@@ -580,62 +756,63 @@
           hasHafu: !!(off._raw && off._raw.hafu && Object.keys(off._raw.hafu).length)
         } : null,
         edited: false,
-        note: off ? '' : '官方赛程里没有这个编号'
+        note: off ? '' : '官方赛程里找不到这场比赛'
       });
     });
+
     var date = /^\d{4}-\d{2}-\d{2}$/.test(recog.date || '') ? recog.date
       : ((rows[0] && (ms.filter(function (m) {
-        return digits(m.no).slice(-3) === rows[0].no;
+        return String(digits(m.no)).slice(-3) === rows[0].no;
       })[0] || {}).businessDate) || bjDate());
+
     return {
       date: date, status: 'draft', source: 'cloud-vision',
       createdAt: new Date().toISOString(), confirmedAt: null,
       rowCount: rows.length,
       matchedCount: rows.filter(function (r) { return r.matched !== false; }).length,
+      skipped: skipped,
       plays: PLAYS, rows: rows
     };
   }
 
-  /* 值规范化 + 按「让」字归位 */
-  function normPicks(src) {
-    var out = {};
-    Object.keys(src || {}).forEach(function (play) {
-      var list = src[play];
-      if (!Array.isArray(list)) list = S.parsePicks(list);
-      list.forEach(function (raw) {
-        var val = normSel(play, raw);
-        if (!val) return;
-        var target = S.playOfValue(val) || play;
-        if (PLAYS.indexOf(target) < 0) target = play;
-        var arr = out[target] || (out[target] = []);
-        if (arr.indexOf(val) < 0) arr.push(val);
-      });
-    });
-    return out;
+  /* 值规范化：去走势标记 → 统一分隔 → 按「让」字归位 → 收成官方口径的写法 */
+  function normSel(play, raw) {
+    var s = String(raw == null ? '' : raw).trim()
+      .replace(/[↑↓→←▲▼★☆·•＊*]/g, '')
+      .replace(/\s+/g, '')
+      .replace(/[，、／|]+/g, '/');
+    if (!s || /^[-—–_]+$/.test(s)) return '';
+    /* 「让」优先：竞彩界面把「让球主胜」简写成一个「让」字 */
+    if (/^让胜?$/.test(s)) return '让胜';
+    if (/^让平$/.test(s)) return '让平';
+    if (/^让负$/.test(s)) return '让负';
+    if (/^(主胜|胜)$/.test(s)) return '主胜';
+    if (/^(平局|平)$/.test(s)) return '平局';
+    if (/^(客胜|负)$/.test(s)) return '客胜';
+    var g = /^(\d{1,2})\s*球?\+?$/.exec(s);
+    if (g) { var n = +g[1]; return n >= 7 ? '7+球' : n + '球'; }
+    if (/^[胜平负]{2}$/.test(s)) return s;
+    var c = /^(\d{1,2})[:：](\d{1,2})$/.exec(s);
+    if (c) return (+c[1]) + ':' + (+c[2]);
+    return s;                       /* 认不出就原样留着，交给校准标红 */
   }
 
-  function normSel(play, raw) {
-    var s = String(raw == null ? '' : raw).trim().replace(/[，、／]/g, '/');
-    if (play === '胜平负') {
-      if (/^(胜|主胜)$/.test(s)) return '主胜';
-      if (/^(平|平局)$/.test(s)) return '平局';
-      if (/^(负|客胜)$/.test(s)) return '客胜';
-    }
-    if (play === '让球胜平负') {
-      if (/^让?胜$/.test(s)) return '让胜';
-      if (/^让?平$/.test(s)) return '让平';
-      if (/^让?负$/.test(s)) return '让负';
-    }
-    if (play === '总进球') {
-      var m = /^(\d{1,2})\s*球?\+?$/.exec(s);
-      if (m) return (+m[1] >= 7 ? '7+球' : (+m[1]) + '球');
-    }
-    if (play === '半全场' && /^[胜平负]{2}$/.test(s)) return s;
-    if (play === '比分') {
-      var c = /^(\d+)\s*[:：]\s*(\d+)$/.exec(s);
-      if (c) return (+c[1]) + ':' + (+c[2]);
-    }
-    return s;
+  /* 逐格校准：官方有没有开卖、值合不合法、缺哪一种玩法 */
+  function calOf(r) {
+    var sold = r.official || null;
+    var st = { ok: 0, total: 0, missing: [], invalid: [], unsold: [] };
+    PLAYS.forEach(function (p) {
+      var key = PLAY_OFFICIAL[p];
+      var isSold = !sold || sold[key] !== false;
+      var vals = (r.picks && r.picks[p]) || [];
+      if (!isSold) { if (vals.length) st.unsold.push(p); return; }
+      st.total++;
+      if (!vals.length) { st.missing.push(p); return; }
+      var bad = vals.filter(function (v) { return !S.legal(p, v); });
+      if (bad.length) { st.invalid.push(p); return; }
+      st.ok++;
+    });
+    return st;
   }
 
   function flash(text, cls) {

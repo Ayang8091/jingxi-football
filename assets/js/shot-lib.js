@@ -23,7 +23,9 @@
 
   var JX = global.JX = global.JX || {};
 
-  var OVR_KEY = 'jx.shot.v1';
+  var OVR_KEY = 'jx.shot.v2';
+  var LEGACY_KEY = 'jx.shot.v1';
+  var DEV_KEY = 'jx.device.v1';
   var BASE = (global.JX_BASE || '');
   var IDX_URL = BASE + 'api/inbox/shots.json';
   var DOC_URL = BASE + 'api/inbox/shot-';
@@ -59,11 +61,75 @@
     });
   }
 
-  function overrideAll() {
+  /* ======================================================================
+     本机存储：**一天多批次**
+     ----------------------------------------------------------------------
+     为什么要这么存：换一张图、换一个人、隔一会儿再识读，都是**新的批次**。
+     旧实现按日期整天覆盖，第二次识读会把第一次的格子改掉/粘在一起，
+     于是出现「上一张图污染下一张」「串行」这类问题。现在一天可以并存多份，
+     每份带自己的图片指纹、时间、状态，互不覆盖；联动只认「已确认」的那一份。
+     ====================================================================== */
+  function deviceId() {
+    var v = '';
+    try { v = localStorage.getItem(DEV_KEY) || ''; } catch (e) { }
+    if (!v) {
+      v = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { localStorage.setItem(DEV_KEY, v); } catch (e) { }
+    }
+    return v;
+  }
+
+  function storeAll() {
     try { return JSON.parse(localStorage.getItem(OVR_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
-  function saveOverrideAll(o) {
-    try { localStorage.setItem(OVR_KEY, JSON.stringify(o)); } catch (e) { }
+  function storeSave(o) { try { localStorage.setItem(OVR_KEY, JSON.stringify(o)); } catch (e) { } }
+
+  /* 旧的「一天一份」记录 → 迁移成一个批次，旧键保留只读，不丢用户数据 */
+  function migrate() {
+    var o = storeAll();
+    var legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (e) { }
+    if (!legacy || typeof legacy !== 'object') return o;
+    var changed = false;
+    Object.keys(legacy).forEach(function (d) {
+      var it = legacy[d];
+      if (!it || !Array.isArray(it.rows) || !it.rows.length) return;
+      if (o[d] && o[d].batches && o[d].batches.length) return;
+      o[d] = {
+        active: 'b_legacy',
+        batches: [{
+          id: 'b_legacy', createdAt: it.createdAt || new Date().toISOString(),
+          confirmedAt: it.confirmedAt || null, status: it.status || 'draft',
+          source: 'legacy', image: null, device: deviceId(), rows: it.rows
+        }]
+      };
+      changed = true;
+    });
+    if (changed) storeSave(o);
+    return o;
+  }
+
+  function dayOf(date) { return migrate()[date] || null; }
+
+  function batches(date) {
+    var d = dayOf(date);
+    if (!d || !Array.isArray(d.batches)) return [];
+    return d.batches.slice().sort(function (a, b) {
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+  }
+
+  function activeBatch(date) {
+    var d = dayOf(date);
+    if (!d) return null;
+    var list = d.batches || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === d.active) return list[i];
+    return list[list.length - 1] || null;
+  }
+
+  /* 联动只认「已确认」：多份里取最近确认的那一份 */
+  function confirmedBatch(date) {
+    return batches(date).filter(function (b) { return b.status === 'confirmed'; })[0] || null;
   }
 
   function normalize(doc) {
@@ -79,52 +145,47 @@
     return doc;
   }
 
-  /* 把本机的修改与确认状态叠到文件上 */
-  function applyLocal(doc) {
-    doc.__local = false;
-    var o = overrideAll()[doc.date];
-    if (!o) return doc;
-    doc.__local = true;
-    if (o.status) doc.status = o.status;
-    if (o.confirmedAt !== undefined) doc.confirmedAt = o.confirmedAt;
-    if (Array.isArray(o.rows) && o.rows.length) {
-      var by = {};
-      o.rows.forEach(function (r) { by[String(r.no)] = r; });
-      doc.rows = doc.rows.map(function (r) {
-        var x = by[String(r.no)];
-        if (!x) return r;
-        r.picks = x.picks || r.picks;
-        r.edited = !!x.edited;
-        r.note = x.note || '';
-        /* 人工填过结果的场次，就算名称没对上也算「已核准」 */
-        if (r.edited) r.matched = true;
-        return r;
-      });
-      doc.matchedCount = doc.rows.filter(function (r) { return r.matched !== false; }).length;
-    }
-    return doc;
+  function docOf(batch, date) {
+    if (!batch) return null;
+    return normalize({
+      date: date, status: batch.status || 'draft', source: batch.source || 'cloud-vision',
+      createdAt: batch.createdAt, confirmedAt: batch.confirmedAt,
+      batchId: batch.id, image: batch.image || null, device: batch.device || '',
+      plays: PLAYS.slice(), rows: JSON.parse(JSON.stringify(batch.rows || []))
+    });
+  }
+
+  /* 仓库里的文件基线（没识读过的情况下只读展示） */
+  function fileDoc(date) {
+    if (docs[date]) return Promise.resolve(docs[date]);
+    return getJSON(DOC_URL + date + '.json').then(function (j) {
+      var d = normalize(j);
+      if (d) docs[date] = d;
+      return d;
+    });
   }
 
   function load(date) {
     if (!date) return Promise.resolve(null);
-    if (docs[date]) return Promise.resolve(docs[date]);
-    return getJSON(DOC_URL + date + '.json').then(function (j) {
-      var d = normalize(j);
-      /* 没有随站点发布的文件基线：用本机（云端识读后）的草稿兜底，
-         否则刷新一次刚识读的清单就"消失"了。 */
-      if (!d) {
-        var o = overrideAll()[date];
-        if (o && Array.isArray(o.rows) && o.rows.length) {
-          d = normalize({ date: date, status: 'draft', source: 'cloud-vision', rows: JSON.parse(JSON.stringify(o.rows)) });
-        }
-      }
-      if (!d) return null;
-      docs[date] = applyLocal(d);
-      return docs[date];
-    });
+    var b = activeBatch(date);
+    if (b) return Promise.resolve(docOf(b, date));
+    return fileDoc(date);
   }
 
-  /* ------------------------------------------------ 本机写入（草稿 / 确认） */
+  /* 串关模拟专用：只有「已确认」的批次能被当成数据源。
+     同类里若有多个批次，永远取**已确认**的那一份（不论它新旧、是不是当前查看的那份）；
+     一份都没确认时把草稿也交出去——串关页要据此提示「清单还是草稿」，
+     但那边 shotActive() 只认 status=confirmed，草稿进不了腿池。 */
+  function loadForSim(date) {
+    if (!date) return Promise.resolve(null);
+    var b = confirmedBatch(date);
+    if (b) return Promise.resolve(docOf(b, date));
+    var a = activeBatch(date);
+    if (a) return Promise.resolve(docOf(a, date));
+    return fileDoc(date).then(function (d) { return d || null; });
+  }
+
+  /* ------------------------------------------------ 本机写入（批次 / 状态） */
   function snapshotRows(doc) {
     return (doc.rows || []).map(function (r) {
       return {
@@ -137,47 +198,107 @@
     });
   }
 
-  function saveRows(date, rows) {
-    var all = overrideAll();
-    var o = all[date] || {};
-    o.rows = rows;
-    all[date] = o;
-    saveOverrideAll(all);
-    if (docs[date]) { docs[date] = applyLocal(normalize(JSON.parse(JSON.stringify(docs[date])))); }
-    return docs[date];
+  /* 新建一个批次（每次识读都是一份新的，绝不覆盖上一份） */
+  function addBatch(date, rows, meta) {
+    meta = meta || {};
+    var all = migrate();
+    var d = all[date] || { active: '', batches: [] };
+    d.batches = d.batches || [];
+    var id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var b = {
+      id: id,
+      createdAt: new Date().toISOString(),
+      confirmedAt: null,
+      status: 'draft',
+      source: meta.source || 'cloud-vision',
+      image: meta.image || null,
+      device: deviceId(),
+      rows: rows || []
+    };
+    d.batches.push(b);
+    /* 只保留最近 12 个批次，避免 localStorage 撑爆 */
+    if (d.batches.length > 12) {
+      var drop = d.batches.slice().sort(function (x, y) {
+        return String(x.createdAt || '').localeCompare(String(y.createdAt || ''));
+      }).slice(0, d.batches.length - 12).map(function (x) { return x.id; });
+      d.batches = d.batches.filter(function (x) { return drop.indexOf(x.id) < 0; });
+    }
+    d.active = id;
+    all[date] = d;
+    storeSave(all);
+    delete docs[date];
+    return docOf(b, date);
   }
 
-  function setStatus(date, status, rows) {
-    var all = overrideAll();
-    var o = all[date] || {};
-    if (rows) o.rows = rows;
-    o.status = status;
-    o.confirmedAt = status === 'confirmed' ? new Date().toISOString() : null;
-    all[date] = o;
-    saveOverrideAll(all);
-    var d = docs[date];
-    if (!d && o.rows) {
-      d = normalize({ date: date, status: 'draft', source: 'cloud-vision', rows: JSON.parse(JSON.stringify(o.rows)) });
-      docs[date] = d;
+  /* 人工核准保存：只改「当前批次」 */
+  function saveRows(date, rows, batchId) {
+    var all = migrate();
+    var d = all[date];
+    if (!d || !Array.isArray(d.batches)) {
+      return addBatch(date, rows, { source: 'manual' });
     }
-    if (d) {
-      if (o.rows) d.rows = applyLocal(normalize(JSON.parse(JSON.stringify(d)))).rows;
-      d.status = o.status;
-      d.confirmedAt = o.confirmedAt;
-      d.__local = true;
+    var id = batchId || d.active;
+    var b = null;
+    d.batches.forEach(function (x) { if (x.id === id) b = x; });
+    if (!b) { return addBatch(date, rows, { source: 'manual' }); }
+    b.rows = rows;
+    storeSave(all);
+    delete docs[date];
+    return docOf(b, date);
+  }
+
+  function setStatus(date, status, batchId) {
+    var all = migrate();
+    var d = all[date];
+    if (!d || !Array.isArray(d.batches)) return null;
+    var id = batchId || d.active;
+    var b = null;
+    d.batches.forEach(function (x) { if (x.id === id) b = x; });
+    if (!b) return null;
+    b.status = status;
+    b.confirmedAt = status === 'confirmed' ? new Date().toISOString() : null;
+    storeSave(all);
+    delete docs[date];
+    return docOf(b, date);
+  }
+
+  function setActive(date, batchId) {
+    var all = migrate();
+    var d = all[date];
+    if (!d) return null;
+    d.active = batchId;
+    storeSave(all);
+    delete docs[date];
+    return docOf(activeBatch(date), date);
+  }
+
+  function removeBatch(date, batchId) {
+    var all = migrate();
+    var d = all[date];
+    if (!d || !Array.isArray(d.batches)) return null;
+    d.batches = d.batches.filter(function (x) { return x.id !== batchId; });
+    if (!d.batches.length) {
+      delete all[date];
+      storeSave(all);
+      delete docs[date];
+      return null;
     }
-    return d;
+    if (d.active === batchId) d.active = d.batches[d.batches.length - 1].id;
+    all[date] = d;
+    storeSave(all);
+    delete docs[date];
+    return docOf(activeBatch(date), date);
   }
 
   function reset(date) {
-    var all = overrideAll();
+    var all = migrate();
     delete all[date];
-    saveOverrideAll(all);
+    storeSave(all);
     delete docs[date];
-    return load(date);
+    return Promise.resolve(null);
   }
 
-  /* --------------------------------------------------- 官方赔率 / 概率换算 */
+/* --------------------------------------------------- 官方赔率 / 概率换算 */
   function rawOf(m) { return (m && m._raw) || null; }
 
   /* 官方 SP：截图没有赔率，一律按官方（缺 SP 的选项不能参与串关） */
@@ -281,8 +402,41 @@
 
   /* 本机是否已有这一天的识读/编辑记录（没有就应该显示空白骨架） */
   function hasLocal(date) {
-    var o = overrideAll()[date];
-    return !!(o && Array.isArray(o.rows) && o.rows.length);
+    return batches(date).some(function (b) { return (b.rows || []).length > 0; });
+  }
+
+  /* ------------------------------------------------- 开赛判定 / 值合法性 */
+  function nowTs() {
+    return (typeof (JX.shot && JX.shot.__now) === 'number') ? JX.shot.__now : Date.now();
+  }
+
+  /* 开赛时刻（北京时间）。竞彩营业日从 11:00 起算，开赛时间 < 11 点算次日凌晨 */
+  function kickoffTs(m) {
+    if (!m) return null;
+    var d = m.businessDate;
+    var mm = /^(\d{1,2})[:：](\d{2})/.exec(String(m.kickoff || m.time || ''));
+    if (!d || !mm) return null;
+    var base = Date.parse(d + 'T00:00:00+08:00');
+    if (!(base > 0)) return null;
+    var h = +mm[1], mi = +mm[2];
+    return base + (h < 11 ? 24 * 3600 * 1000 : 0) + (h * 60 + mi) * 60000;
+  }
+
+  function started(m) {
+    var k = kickoffTs(m);
+    return k != null && nowTs() >= k;
+  }
+
+  var LEGAL = {
+    '胜平负': /^(主胜|平局|客胜)$/,
+    '让球胜平负': /^(让胜|让平|让负)$/,
+    '总进球': /^([0-7]球|7\+球)$/,
+    '半全场': /^(胜胜|胜平|胜负|平胜|平平|平负|负胜|负平|负负)$/,
+    '比分': /^\d{1,2}:\d{1,2}$/
+  };
+  function legal(play, v) {
+    var re = LEGAL[play];
+    return !!re && re.test(String(v == null ? '' : v));
   }
 
   JX.shot = {
@@ -290,9 +444,20 @@
     HMAP: HMAP,
     index: index,
     load: load,
+    loadForSim: loadForSim,
     saveRows: saveRows,
+    addBatch: addBatch,
+    batches: batches,
+    activeBatch: activeBatch,
+    confirmedBatch: confirmedBatch,
+    setActive: setActive,
+    removeBatch: removeBatch,
     setStatus: setStatus,
     reset: reset,
+    kickoffTs: kickoffTs,
+    started: started,
+    legal: legal,
+    deviceId: deviceId,
     snapshotRows: snapshotRows,
     oddsOf: oddsOf,
     probOf: probOf,
@@ -300,6 +465,6 @@
     playOfValue: playOfValue,
     parsePicks: parsePicks,
     hasLocal: hasLocal,
-    overrideAll: overrideAll
+    store: storeAll
   };
 })(window);

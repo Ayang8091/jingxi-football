@@ -189,8 +189,10 @@ main { padding: 24px 0 56px; }
 .card-h {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 13px 16px; border-bottom: 1px solid var(--line); background: var(--panel-2);
+  flex-wrap: wrap;              /* 窄屏（预览面板 / 手机）时把操作区换到下一行，而不是挤压标题 */
 }
-.card-h h2, .card-h h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+/* 标题按内容宽度排布、不再被压缩：否则窄屏会把「赛事预测清单」压成一列竖排字 */
+.card-h h2, .card-h h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap; }
 .card-h .hint { font-size: 12px; color: var(--ink-3); font-weight: 400; }
 .card-b { padding: 16px; }
 .card-b.tight { padding: 10px 12px; }
@@ -570,7 +572,7 @@ footer li { margin-bottom: 5px; }
 .statusbar.is-busy { background: linear-gradient(90deg, #123a6b, #1b5296 55%, #123a6b); }
 .sb-in { display: flex; align-items: center; gap: 12px; padding: 7px 0; min-height: 34px; }
 .sb-left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
-.sb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.sb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
 .sb-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.2); flex: none; }
 .statusbar.is-demo .sb-dot { background: #f0bd6a; box-shadow: 0 0 0 3px rgba(240,189,106,.22); }
 .statusbar.is-busy .sb-dot { background: #7fb3f0; animation: sbdot .9s infinite; }
@@ -866,3 +868,17 @@ input[type="checkbox"][data-leg] {
 /* 识读进度条（截图预测清单） */
 .shot-bar { height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; }
 .shot-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--brand-2), var(--accent)); transition: width .25s; }
+
+/* ---------------------------------------------- 截图清单：逐格校准与批次
+   每个格子带自己的状态：ok / miss（官方开卖但空着）/ bad（值不合法）/
+   unsold（官方没开售却填了）/ off（官方未开售，正常留空） */
+.shot-tbl td.ct { position: relative; }
+.shot-tbl td.ct-miss input.pk:not(.on) { border-style: dashed; border-color: rgba(196,138,42,.55); }
+.shot-tbl td.ct-bad input.pk { border-color: var(--win); background: #fff7f6; }
+.shot-tbl td.ct-unsold input.pk { border-color: var(--win); background: repeating-linear-gradient(45deg,#fff,#fff 4px,#fff3f2 4px,#fff3f2 8px); }
+.shot-tbl .cell-bad {
+  position: absolute; top: 2px; right: 2px;
+  width: 11px; height: 11px; line-height: 11px; text-align: center;
+  border-radius: 50%; background: var(--win); color: #fff;
+  font-size: 9px; font-style: normal; font-weight: 700;
+}
