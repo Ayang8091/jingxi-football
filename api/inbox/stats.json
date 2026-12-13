@@ -1,13 +1,15 @@
 {
-  "generatedAt": "2026-12-12T18:51:52.967Z",
+  "generatedAt": "2026-12-12T18:53:51.913Z",
   "total": 1,
   "byStatus": {
-    "review": 1
+    "confirmed": 1
   },
-  "confirmed": 0,
-  "pendingReview": 1,
+  "confirmed": 1,
+  "pendingReview": 0,
   "failed": 0,
-  "bySite": {},
+  "bySite": {
+    "网易红彩": 1
+  },
   "byLeague": {},
   "accuracy": {
     "judged": 0,

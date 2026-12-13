@@ -1,0 +1,108 @@
+name: 竞析 JINGXI · 每日复盘自动流水线
+
+# 北京时间每日 11:00 = UTC 03:00。赛前锁定今日、复盘昨日并 push 回 main，
+# GitHub Pages  detected 到 main 更新后自动重新部署，全程无需人工。
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jingxi-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install deps
+        run: npm install --no-audit --no-fund
+
+      - name: Compute Beijing dates
+        id: date
+        run: |
+          echo "TODAY=$(TZ=Asia/Shanghai date +%F)" >> "$GITHUB_ENV"
+          echo "YESTERDAY=$(TZ=Asia/Shanghai date -d yesterday +%F)" >> "$GITHUB_ENV"
+          echo "TODAY=$(TZ=Asia/Shanghai date +%F) YESTERDAY=$(TZ=Asia/Shanghai date -d yesterday +%F)"
+
+      - name: 1. 刷新官方赛程快照
+        continue-on-error: true
+        run: node tools/make-snapshot.js || echo "快照刷新失败，沿用旧快照"
+
+      - name: 2. 赛前锁定今日组合
+        continue-on-error: true
+        run: node tools/snapshot-sim.js || echo "模拟快照失败，跳过"
+
+      - name: 3. 锁定今日赛前预测
+        continue-on-error: true
+        run: node tools/lock-predictions.js --date "$TODAY" || echo "今日锁定失败（可能已锁）"
+
+      - name: 4. 抓取昨日官方开奖
+        continue-on-error: true
+        run: node tools/fetch-results.js --date "$YESTERDAY" || echo "开奖抓取失败"
+
+      - name: 5. 生成昨日真实准确率
+        continue-on-error: true
+        run: |
+          if [ -f "api/cache/results/$YESTERDAY.json" ]; then
+            node tools/verify-accuracy.js --date "$YESTERDAY" || echo "准确率生成失败"
+          else
+            echo "昨日无赛果文件，跳过准确率"
+          fi
+
+      - name: 6. 截图投喂复盘
+        continue-on-error: true
+        run: |
+          if [ -f api/inbox/linked.json ]; then
+            node tools/inbox-review.js || echo "截图投喂复盘失败"
+          else
+            echo "无联动数据，跳过"
+          fi
+
+      - name: 7. 昨日串关复盘
+        continue-on-error: true
+        run: |
+          if [ -f "api/cache/sim-snapshots/$YESTERDAY.json" ] && [ -f "api/cache/results/$YESTERDAY.json" ]; then
+            node tools/review-sim.js --date "$YESTERDAY" || echo "串关复盘失败"
+          else
+            echo "缺昨日快照或赛果，跳过串关复盘"
+          fi
+
+      - name: 8. 清理旧缓存（保留最近 7 天）
+        run: |
+          find api/cache/locked -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
+          find api/cache/results -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
+          find api/cache/sim-snapshots -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
+
+      - name: 9. Commit & Push（触发 Pages 重新部署）
+        run: |
+          git config user.name "jingxi-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "无数据变化，跳过提交"
+          else
+            git commit -m "chore(daily): auto pipeline $TODAY (review $YESTERDAY)"
+            git push origin HEAD:main
+          fi
+
+      - name: 10. 汇总
+        run: |
+          echo "=== 今日 $TODAY / 复盘 $YESTERDAY ==="
+          if [ -f api/accuracy.json ]; then
+            node -e "var d=require('./api/accuracy.json');console.log('accuracy:',d.businessDate,d.hit+'/'+d.total)"
+          fi
+          if [ -f api/inbox/review.json ]; then
+            node -e "var d=require('./api/inbox/review.json');console.log('inbox-review:',d.businessDate,d.summary.hit+'/'+d.summary.judged)"
+          fi

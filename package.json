@@ -1,0 +1,12 @@
+{
+  "name": "jingxi-football-daily",
+  "version": "1.0.0",
+  "private": true,
+  "description": "竞析 JINGXI · 每日赛前锁定 + 赛后复盘流水线依赖",
+  "scripts": {
+    "daily": "node tools/make-snapshot.js && node tools/snapshot-sim.js && node tools/lock-predictions.js && node tools/fetch-results.js && node tools/verify-accuracy.js"
+  },
+  "dependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

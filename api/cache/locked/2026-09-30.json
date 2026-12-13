@@ -1,0 +1,163 @@
+{
+ "_note": "赛前锁定的推荐快照，未经修改。赛后由 fetch-results.js + verify-accuracy.js 判定命中。",
+ "businessDate": "2026-09-30",
+ "lockedAt": "2026-12-11T07:24:57.921Z",
+ "source": "api/snapshot.json (中国体彩网官方接口)",
+ "matchCount": 2,
+ "matches": [
+  {
+   "matchId": 2041789,
+   "matchNum": "周三001",
+   "businessDate": "2026-09-30",
+   "matchDate": "2026-09-30",
+   "kickoff": "2026-09-30 14:00",
+   "league": "亚运男足",
+   "home": "韩国亚运男足",
+   "away": "中国亚运男足",
+   "homeShort": "韩国亚",
+   "awayShort": "中国亚",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.21,
+     "p": 0.7362,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.79,
+     "p": 0.4916,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.4,
+     "p": 0.2507,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.75,
+     "p": 0.2202,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 1.7,
+     "p": 0.4885,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 3.8,
+     "p": 0.2186,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 5.2,
+     "p": 0.1547,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 5.3,
+     "p": 0.14,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "3:0",
+     "sp": 6.5,
+     "p": 0.1101,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2041790,
+   "matchNum": "周三002",
+   "businessDate": "2026-09-30",
+   "matchDate": "2026-09-30",
+   "kickoff": "2026-09-30 18:30",
+   "league": "亚运男足",
+   "home": "乌兹别克亚运男足",
+   "away": "日本亚足",
+   "homeShort": "乌兹别亚",
+   "awayShort": "日本亚",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.65,
+     "p": 0.5371,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.95,
+     "p": 0.4629,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.3,
+     "p": 0.2637,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.8,
+     "p": 0.2138,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 2.55,
+     "p": 0.3261,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.3,
+     "p": 0.1934,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 6.25,
+     "p": 0.125,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7,
+     "p": 0.1247,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:2",
+     "sp": 7.5,
+     "p": 0.1067,
+     "basis": "model"
+    }
+   ]
+  }
+ ]
+}

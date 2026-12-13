@@ -17,5 +17,6 @@ dist/
 *.key
 credentials.json
 
-# 预测数据源运行时缓存（本地生成，不入库）
-api/cache/
+# 预测数据源运行时缓存：locked/results/sim-snapshots 需入库供 GitHub Actions 跨天接续
+# （赛前锁定与开奖结果本身即为公开验证依据，已随 accuracy.json 公示）
+api/cache/predictions/

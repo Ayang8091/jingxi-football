@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T18:45:55.733Z",
+  "updatedAt": "2026-12-12T18:53:45.624Z",
   "items": [
     {
-      "id": "___mxkrimcb______20261212113946_512_19_mxkrmlit",
-      "file": "其他_mxkrimcb_微信图片_20261212113946_512_19.jpg",
-      "addedAt": "2026-12-12T18:45:54.677Z",
-      "status": "review",
-      "needsReview": true,
-      "reviewReason": "OCR不确定行占比100%；未抽到赛事编号",
-      "sourceSite": "其他",
+      "id": "_____mxkrwoll______20261212113946_512_19_mxkrwomv",
+      "file": "网易红彩_mxkrwoll_微信图片_20261212113946_512_19.jpg",
+      "addedAt": "2026-12-12T18:53:45.271Z",
+      "status": "confirmed",
+      "needsReview": false,
+      "reviewReason": "",
+      "sourceSite": "网易红彩",
       "number": "",
       "home": "12",
       "away": "12",
@@ -652,7 +652,9 @@
         ],
         "rawText": "12-12 Il/%\nVSH **\nFJ/x001 13:00\n7j(tt￿ vs *pE*fiJ\n.T 2X.3#\nFJ/N002 14:00\nVS ¥F• 2\n.31$ 5F4Z.T\nFJ/x003 15:00\nVS 2\nFJ/x004 16:40\nfij VS\nFJ/x005 20:30\nvs\nFJ/x006 21:00\n4t vs\n.311\nFJ/N007 22:00\n*fiJE VS\nFJ/x008 22:30 •\nFJ/x009 22:30 *\nia vs *,%ytrf\nFJ/x010 23:00\nVS ￿tY[rfr,\n.1#\nFJ/N011 23:00\nVS ¥61É4t\nFJ/x012 23:00\nfiJ*;N vs fiJ*£\nFJ/x013 00:15\nvs\nFC\nFJ/x014 01:00\nvs\nFJ/x015 01:30\nvs vjr\n3 .411\nFJ/x016 01:30 •\nFJ/x017 01:45 fiu\nIÉ* VS BiJit2ffl\nFJ/x018 03:45\n14vst\n.31* 5FBLAÈllÈ\nFJ/x019 04:30\n.31*\nFJ/x020 07:30\n- VS A\"M4tFC\n(I"
       },
-      "error": ""
+      "error": "",
+      "reviewed": true,
+      "reviewedAt": "2026-12-12T18:53:51.862Z"
     }
   ]
 }
