@@ -467,14 +467,21 @@
         : enumerateByMatch(groups, k, lo, hi, cfg))
       : [];
     /* 选注：按命中概率（或 EV）排序 + 单腿复用上限，取预算注数 */
-    var picked = pickCombos(combos, { sortBy: state.sortBy, maxReuse: state.maxReuse, budget: TOP_BUDGET });
+    var allCombos = combos;
+    var picked = pickCombos(allCombos, { sortBy: state.sortBy, maxReuse: state.maxReuse, budget: TOP_BUDGET });
     lastPick = picked;
     combos = picked.list;
+    /* 策略对照：固定两套口径并行生成，用于每日复盘并排比较（与当前 UI 选择无关）
+       · base = 旧口径：EV 降序、单腿复用不限
+       · next = 新口径：命中概率降序、单腿复用 ≤3 */
+    var cmpBase = pickCombos(allCombos, { sortBy: 'ev', maxReuse: 0, budget: TOP_BUDGET });
+    var cmpNext = pickCombos(allCombos, { sortBy: 'p', maxReuse: 3, budget: TOP_BUDGET });
     var shown = combos.slice(0, 15);
     lastSim = {
       cfg: cfg, k: k, compText: compText(cfg, k),
       dayL: DAY_L[state.day] || state.day, groups: groups, legTotal: legTotal,
       combos: combos, shown: shown, lo: lo, hi: hi, pick: picked,
+      compare: { base: cmpBase, next: cmpNext },
       manualPicks: cfg.manual ? JSON.parse(JSON.stringify(state.manual[state.day] || {})) : null
     };
 
@@ -510,13 +517,22 @@
     if (!cap) {
       list = sorted.slice(0, budget);
     } else {
-      for (i = 0; i < sorted.length && list.length < budget; i++) {
-        var c = sorted[i], ids = c.legs.map(midOf);
-        var over = ids.some(function (id) { return id != null && (cnt[id] || 0) >= cap; });
-        if (over) continue;
-        list.push(c);
-        /* 关键：选中即计数，否则上限永不触发（此前这里漏了累加，实测最高复用仍达 9 次） */
-        ids.forEach(function (id) { if (id != null) cnt[id] = (cnt[id] || 0) + 1; });
+      /* 多轮贪心：单轮会在高概率腿用满后提前停住（实测只出 15 注），
+         继续下一轮把剩余容量用掉，才能接近「腿数 × 上限 ÷ 关数」的理论注数。 */
+      var taken = {}, progress = true;
+      while (list.length < budget && progress) {
+        progress = false;
+        for (i = 0; i < sorted.length && list.length < budget; i++) {
+          if (taken[i]) continue;
+          var c = sorted[i], ids = c.legs.map(midOf);
+          var over = ids.some(function (id) { return id != null && (cnt[id] || 0) >= cap; });
+          if (over) continue;
+          taken[i] = 1;
+          list.push(c);
+          /* 关键：选中即计数，否则上限永不触发（此前这里漏了累加，实测最高复用仍达 9 次） */
+          ids.forEach(function (id) { if (id != null) cnt[id] = (cnt[id] || 0) + 1; });
+          progress = true;
+        }
       }
     }
     if (!cap) {
@@ -705,6 +721,54 @@
       '<span class="tiny muted"> ' + U.esc(play) + ' · <b style="color:var(--accent)">' +
       U.esc(sels.join('、')) + '</b></span>' + mark + '</div>';
   }
+  /* 策略对照卡：同一批赛果下，旧口径（EV·复用不限）与新口径（概率·≤3）并排比较 */
+  function compareCard(doc) {
+    var c = doc && doc.compare;
+    if (!c || ((!c.base || !c.base.total) && (!c.next || !c.next.total))) {
+      /* 旧快照（策略上线前生成）没有两套注集，给一句说明而不是整块消失 */
+      return '<div class="card mt16"><div class="card-h"><h2>策略对照</h2>' +
+        '<span class="hint">同一批赛果、两套选注口径并排判定</span></div>' +
+        '<div class="card-b"><p class="tiny muted mb0">该日快照生成于「概率优先 + 单腿复用上限」上线之前，未记录对照注集。' +
+        '从 2026-12-13 起的快照会同时保存旧/新两套注集，次日复盘即可看到并排对比。</p></div></div>';
+    }
+    function pct(b) { return b.rate === null || b.rate === undefined ? '—' : (b.rate * 100).toFixed(1) + '%'; }
+    function row(label, base, next, isDiff) {
+      var cls = isDiff ? ' style="background:var(--panel-2);font-weight:800"' : '';
+      var b2 = isDiff ? (base >= 0 ? '+' : '') + base : base;
+      var n2 = isDiff ? (next >= 0 ? '+' : '') + next : next;
+      return '<tr' + cls + '><td>' + U.esc(label) + '</td><td class="num">' + b2 + '</td><td class="num">' + n2 + '</td></tr>';
+    }
+    var d = c.diff || {};
+    var mainRows =
+      row('注数', c.base.total, c.next.total) +
+      row('命中注数', c.base.hit, c.next.hit) +
+      row('注命中率', pct(c.base), pct(c.next)) +
+      row('返奖/投注', (c.base.ret || 0) + ' / ' + c.base.total, (c.next.ret || 0) + ' / ' + c.next.total) +
+      row('差异', (d.notes >= 0 ? '+' : '') + d.notes, (d.hit >= 0 ? '+' : '') + d.hit + ' 注', true);
+    var h = doc.compareHistory;
+    var histBlock = '';
+    if (h && h.sum && (h.sum.base.total || h.sum.next.total)) {
+      var s7 = h.sum;
+      histBlock =
+        '<div class="card-b" style="border-top:1px solid var(--line)">' +
+        '<div class="tiny" style="font-weight:800;margin-bottom:6px">近 ' + h.days + ' 日累计</div>' +
+        '<table class="tbl tbl-dense cmp-tbl"><tbody>' +
+        '<tr><td>注数</td><td class="num">' + s7.base.total + '</td><td class="num">' + s7.next.total + '</td></tr>' +
+        '<tr><td>命中注数</td><td class="num">' + s7.base.hit + '</td><td class="num">' + s7.next.hit + '</td></tr>' +
+        '<tr><td>注命中率</td><td class="num">' + pct(s7.base) + '</td><td class="num">' + (s7.next.rate === null ? '—' : (s7.next.rate * 100).toFixed(1) + '%') + '</td></tr>' +
+        '<tr><td>返奖/投注</td><td class="num">' + (s7.base.ret || 0) + ' / ' + s7.base.total + '</td><td class="num">' + (s7.next.ret || 0) + ' / ' + s7.next.total + '</td></tr>' +
+        '</tbody></table>' +
+        '<p class="tiny muted mb0" style="margin-top:6px">注数不同源于单腿复用上限：<=3 次时同一场次不再重复出现在多注里，用更少的注覆盖同样多的场次。样本小时差异可能是噪声，请以趋势为准。</p>' +
+        '</div>';
+    }
+    return '<div class="card mt16"><div class="card-h"><h2>策略对照 · ' + U.esc(doc.businessDate || '') + '</h2>' +
+      '<span class="hint">同一批赛果、同一批场次，两套选注口径并排判定</span></div>' +
+      '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense cmp-tbl">' +
+      '<thead><tr><th>指标</th><th class="num">旧口径<br><span class="tiny muted">EV 降序 · 复用不限</span></th>' +
+      '<th class="num">新口径<br><span class="tiny muted">概率降序 · 单腿 ≤3</span></th></tr></thead>' +
+      '<tbody>' + mainRows + '</tbody></table></div></div>' + histBlock + '</div>';
+  }
+
   function reviewCard() {
     var yd = yesterdayKey();
     var doc = simReview;
@@ -808,7 +872,7 @@
       '展示前 30 注（与该快照生成时的选注口径同序：概率优先 + 单腿复用上限）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
       '整注「对」= 所有腿全中。切换上方模式 / 关数 / 赔率区间即联动过滤对应快照注集。</p></div></div>';
 
-    return title + fbNote + hero + table + '</div></div>';
+    return title + fbNote + hero + table + '</div></div>' + compareCard(doc);
   }
 
   function mathCard() {

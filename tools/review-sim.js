@@ -111,6 +111,13 @@ function main() {
 
   var overall = { hit: 0, total: 0 };
   var byCombo = {}, byK = {}, byRange = {};
+  /* 策略对照：base = 旧口径（EV 降序·复用不限），next = 新口径（概率降序·单腿 ≤3）。
+     ret 为中奖注的组合赔率之和，用来对比返奖（每注 1 单位时可直接比）。 */
+  var cmp = {
+    base: { hit: 0, total: 0, ret: 0 },
+    next: { hit: 0, total: 0, ret: 0 },
+    paramStats: []
+  };
   var paramStats = [], paramDetails = [];
   var sampleHits = [], sampleMisses = [];
 
@@ -123,6 +130,21 @@ function main() {
       combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi,
       day: p.day, count: p.count, hit: 0, total: 0, combos: []
     };
+    /* 先判对照注集：两套口径用同一份赛果判定，保证可比 */
+    if (p.compare && (p.compare.base || p.compare.next)) {
+      var cbs = { combo: p.combo, comboLabel: p.comboLabel, k: p.k, lo: p.lo, hi: p.hi,
+        base: { hit: 0, total: 0, ret: 0 }, next: { hit: 0, total: 0, ret: 0 } };
+      ['base', 'next'].forEach(function (side) {
+        (p.compare[side] || []).forEach(function (c) {
+          var jd2 = judgeCombo(c, results, hitMap);
+          if (jd2.hit === null) return;
+          cmp[side].total++; cbs[side].total++;
+          if (jd2.hit) { cmp[side].hit++; cmp[side].ret += c.sp; cbs[side].hit++; cbs[side].ret += c.sp; }
+        });
+      });
+      cmp.paramStats.push(cbs);
+    }
+
     (p.combos || []).forEach(function (c) {
       var jd = judgeCombo(c, results, hitMap);
       var j = jd.hit;
@@ -144,6 +166,54 @@ function main() {
     paramStats.push(ps);
     paramDetails.push(pd);
   });
+  ['base', 'next'].forEach(function (side) {
+    cmp[side].rate = rate(cmp[side]);
+    cmp[side].ret = Math.round(cmp[side].ret * 100) / 100;
+    cmp[side].net = Math.round((cmp[side].ret - cmp[side].total) * 100) / 100;
+    cmp[side].label = side === 'base' ? '旧口径：EV 降序 · 单腿复用不限' : '新口径：命中概率降序 · 单腿复用 ≤3';
+  });
+  cmp.diff = {
+    notes: cmp.next.total - cmp.base.total,
+    hit: cmp.next.hit - cmp.base.hit,
+    rate: (cmp.next.rate === null || cmp.base.rate === null) ? null
+      : Math.round((cmp.next.rate - cmp.base.rate) * 10000) / 10000,
+    ret: Math.round((cmp.next.ret - cmp.base.ret) * 100) / 100
+  };
+  cmp.paramStats.forEach(function (c) {
+    ['base', 'next'].forEach(function (side) {
+      c[side].rate = rate(c[side]);
+      c[side].ret = Math.round(c[side].ret * 100) / 100;
+    });
+  });
+
+  /* 近 7 日累计：把当日对照结果并入历史文件，前端直接读累计，不必逐日回算 */
+  var HISTORY = path.join(ROOT, 'api', 'sim-compare-history.json');
+  var hist = {};
+  try { hist = JSON.parse(fs.readFileSync(HISTORY, 'utf8')) || {}; } catch (e) { hist = {}; }
+  if (hist.rows) hist = hist.rows;
+  hist[date] = {
+    base: { hit: cmp.base.hit, total: cmp.base.total, ret: cmp.base.ret },
+    next: { hit: cmp.next.hit, total: cmp.next.total, ret: cmp.next.ret }
+  };
+  var keys = Object.keys(hist).sort().slice(-14);
+  var pruned = {};
+  keys.forEach(function (k) { pruned[k] = hist[k]; });
+  fs.writeFileSync(HISTORY, JSON.stringify({ _note: '串关策略对照历史：每日旧/新选注口径的命中与返奖，供「近 7 日累计」对比。', rows: pruned }, null, 1));
+  var histRows = keys.slice(-7).map(function (k) {
+    return { date: k, base: pruned[k].base, next: pruned[k].next };
+  });
+  var sum = { base: { hit: 0, total: 0, ret: 0 }, next: { hit: 0, total: 0, ret: 0 } };
+  histRows.forEach(function (r) {
+    sum.base.hit += r.base.hit; sum.base.total += r.base.total; sum.base.ret += r.base.ret;
+    sum.next.hit += r.next.hit; sum.next.total += r.next.total; sum.next.ret += r.next.ret;
+  });
+  var hist7 = { days: histRows.length, rows: histRows };
+  ['base', 'next'].forEach(function (side) {
+    sum[side].rate = rate(sum[side]);
+    sum[side].ret = Math.round(sum[side].ret * 100) / 100;
+  });
+  hist7.sum = sum;
+
   Object.keys(byCombo).forEach(function (k) { byCombo[k].rate = rate(byCombo[k]); });
   Object.keys(byK).forEach(function (k) { byK[k].rate = rate(byK[k]); });
   Object.keys(byRange).forEach(function (k) { byRange[k].rate = rate(byRange[k]); });
@@ -168,7 +238,9 @@ function main() {
     paramDetails: paramDetails,
     legPool: snap.legPool || {},
     sampleHits: sampleHits,
-    sampleMisses: sampleMisses
+    sampleMisses: sampleMisses,
+    compare: cmp,
+    compareHistory: hist7
   };
   fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
   console.log('✓ 模拟复盘', date, ':', overall.hit + '/' + overall.total,

@@ -58,9 +58,8 @@ function click(w, sel) {
   return true;
 }
 
-function compact(last) {
-  if (!last) return { count: 0, combos: [] };
-  var combos = (last.combos || []).slice(0, TOP_N).map(function (c) {
+function compactList(list) {
+  return (list || []).slice(0, TOP_N).map(function (c) {
     return {
       sp: Math.round(c.sp * 100) / 100,
       p: Math.round(c.p * 10000) / 10000,
@@ -69,6 +68,11 @@ function compact(last) {
       })
     };
   });
+}
+
+function compact(last) {
+  if (!last) return { count: 0, combos: [] };
+  var combos = compactList(last.combos);
   return {
     count: (last.combos || []).length,
     stored: combos.length,
@@ -138,6 +142,11 @@ function main() {
               pick: last.pick ? {
                 sortBy: last.pick.sortBy, maxReuse: last.pick.maxReuse,
                 maxUsed: last.pick.maxUsed, total: last.pick.total
+              } : null,
+              /* 策略对照注集：旧口径（EV/不限复用）vs 新口径（概率/≤3），复盘时并排判定 */
+              compare: last.compare ? {
+                base: compactList(last.compare.base && last.compare.base.list),
+                next: compactList(last.compare.next && last.compare.next.list)
               } : null,
               combos: compact(last).combos
             });

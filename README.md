@@ -207,7 +207,9 @@ node tools/verify-accuracy.js --date 2026-12-11
 
 ```bash
 # ① 赛前：遍历所有可点参数组合（业务日 × 8 模式 × 关数 2/3/4 × 7 赔率区间），
-#    读取页面引擎的注集（概率优先 + 单腿复用上限），按业务日快照到 api/cache/sim-snapshots/<date>.json
+#    读取页面引擎的注集（概率优先 + 单腿复用上限），并同时保存旧/新两套对照注集，
+#    按业务日快照到 api/cache/sim-snapshots/<date>.json；review-sim.js 次日并排判定，
+#    写入 api/sim-review.json 的 compare 与 api/sim-compare-history.json（近 7 日累计）
 node tools/snapshot-sim.js --date 2026-12-11
 
 # ② 赛后：快照注集 vs 官方彩果逐腿判定，输出 api/sim-review.json 供前端展示
