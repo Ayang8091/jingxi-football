@@ -21,6 +21,11 @@ function ok(name, fn) {
   try { fn(); console.log('  ✓', name); pass++; }
   catch (e) { errors.push(name + ' — ' + e.message); console.log('  ✗', name, '—', e.message); }
 }
+/* 异步断言：两段式识读要走 Promise，必须等它落地再断言 */
+async function okA(name, fn) {
+  try { await fn(); console.log('  ✓', name); pass++; }
+  catch (e) { errors.push(name + ' — ' + e.message); console.log('  ✗', name, '—', e.message); }
+}
 
 var JSDOM;
 try { JSDOM = require('jsdom').JSDOM; }
@@ -348,7 +353,217 @@ async function inboxPart() {
 }
 
 /* ==========================================================================
-   B. 串关模拟页：唯一数据源
+   B. 自动校准（比分「其他」/ 三色 / 隐藏未匹对与已开赛）
+   ========================================================================== */
+async function autoCalPart() {
+  console.log('截图预测清单 · 自动校准与隐藏:');
+  var w = loadPage('inbox.html');
+  await wait(340);
+  w.JX.shot.__now = tsAt('09:00');
+  var FX = officialFixture();
+  w.JX_DATA.matches = FX;
+  w.JX.shotReload();
+  await wait(340);
+  var doc0 = w.document;
+
+  ok('比分「其他」三项是合法值', function () {
+    ['胜其他', '平其他', '负其他', '3:1'].forEach(function (v) {
+      assert.strictEqual(w.JX.shot.legal('比分', v), true, v + ' 应合法');
+    });
+    assert.strictEqual(w.JX.shot.legal('比分', '乱写'), false);
+  });
+
+  /* 2 场对得上 + 2 场对不上；第 1 场比分带「负其他」；第 2 场带一条两遍不一致 */
+  var recog = {
+    date: TODAY, rows: [
+      { home: FX[0].home.name, away: FX[0].away.name, plays: { '胜平负': '胜', '让球胜平负': '让胜', '总进球': '2球', '半全场': '胜胜', '比分': '1:2/负其他' } },
+      { home: FX[1].home.name, away: FX[1].away.name, plays: { '胜平负': '平', '让球胜平负': '让平', '总进球': '1球', '半全场': '平平', '比分': '0:0' } },
+      { home: '不存在的甲队', away: '不存在的乙队', plays: { '胜平负': '负' } },
+      { home: '不存在的丙队', away: '不存在的丁队', plays: { '胜平负': '主胜' } }
+    ]
+  };
+  var doc = w.JX.shotBuildDoc(recog);
+  doc.rows[1].verify = { '比分': { a: '0:0', b: '1:0' } };
+  w.JX.shot.addBatch(doc.date, w.JX.shot.snapshotRows(doc), { source: 'test' });
+  w.JX.shotReload();
+  await wait(340);
+
+  ok('「负其他」不再被当成错值', function () {
+    assert.strictEqual(val(w, '[data-pk="001|比分"]'), '1:2,负其他');
+    var td = doc0.querySelector('[data-pk="001|比分"]').parentNode;
+    assert.ok(!/ct-bad/.test(td.className), '不该标成错值：' + td.className);
+  });
+
+  ok('未匹对官方的场次默认收起，不再挡住确认', function () {
+    assert.strictEqual(doc0.querySelectorAll('#shot-rows tr').length, 2, '表格应只显示 2 场');
+    assert.ok(bodyText(w).indexOf('已隐藏') > -1, '缺少隐藏说明');
+    assert.ok(doc0.querySelector('[data-shot-showun]'), '缺少展开开关');
+    assert.ok(!doc0.querySelector('[data-shot-confirm]').hasAttribute('disabled'), '确认按钮不该被未匹对场次挡住');
+  });
+
+  ok('展开开关能把没匹对的 2 场显示回来（数据没删）', function () {
+    click(w, '[data-shot-showun]');
+    assert.strictEqual(doc0.querySelectorAll('#shot-rows tr').length, 4, '展开后应为 4 场');
+  });
+  click(w, '[data-shot-showun]');
+  await wait(120);
+
+  ok('三色：默认浅黄、两遍不一致浅红、人工复核后浅蓝', function () {
+    var c1 = doc0.querySelector('[data-pk="001|胜平负"]').parentNode.className;
+    assert.ok(/ct-ok/.test(c1), '自动校准通过应是 ct-ok：' + c1);
+    var c2 = doc0.querySelector('[data-pk="002|比分"]').parentNode.className;
+    assert.ok(/ct-diff/.test(c2), '两遍不一致应是 ct-diff：' + c2);
+    assert.ok(doc0.querySelector('.cell-diff'), '缺少「≠」标记');
+    type(w, '[data-pk="002|比分"]', '1:0');
+    var c3 = doc0.querySelector('[data-pk="002|比分"]').parentNode.className;
+    assert.ok(/ct-rev/.test(c3), '人工改过应收成 ct-rev：' + c3);
+    assert.strictEqual(doc0.querySelectorAll('.cell-diff').length, 0, '复核后不该还留 ≠');
+  });
+
+  /* 已开赛的场次从表格里消失 */
+  w.JX.shot.__now = tsAt('14:00');      /* 001 的 13:00 已开赛 */
+  w.JX.shotReload();
+  await wait(340);
+  ok('已开赛的场次从表格里消失（只报「已隐藏 N 场已开赛」）', function () {
+    var trs = Array.prototype.map.call(doc0.querySelectorAll('#shot-rows tr'), function (t) { return t.getAttribute('data-no'); });
+    assert.strictEqual(trs.indexOf('001'), -1, '已开赛的 001 不该还在表里：' + trs.join(','));
+    assert.ok(/已隐藏 1 场已开赛/.test(bodyText(w)) || bodyText(w).indexOf('已开赛') > -1, '缺少已开赛提示');
+  });
+}
+
+/* ==========================================================================
+   D. 两段式识读：先出结果 → 再自动校准
+   ========================================================================== */
+async function twoStagePart() {
+  console.log('截图预测清单 · 两段式识读（先出结果 → 再复核）:');
+
+  async function page() {
+    var w = loadPage('inbox.html');
+    await wait(340);
+    w.JX.shot.__now = tsAt('09:00');
+    var FX = officialFixture();
+    w.JX_DATA.matches = FX;
+    w.JX.shotReload();
+    await wait(340);
+    w.URL.createObjectURL = function () { return 'blob:stub'; };
+    return { w: w, doc: w.document, FX: FX };
+  }
+
+  var P = await page();
+  var w = P.w, doc0 = P.doc, FX = P.FX;
+  var calls = [];
+  var recog = {
+    date: TODAY, rows: [
+      { home: FX[0].home.name, away: FX[0].away.name, plays: { '胜平负': '胜', '总进球': '2球', '比分': '1:0' } },
+      { home: FX[1].home.name, away: FX[1].away.name, plays: { '胜平负': '平', '比分': '0:0' } }
+    ]
+  };
+  var release = null;
+  w.JX.cloud = {
+    recognize: function () { calls.push('recognize'); return Promise.resolve(JSON.parse(JSON.stringify(recog))); },
+    canRecheck: function () { return true; },
+    recheck: function () {
+      calls.push('recheck');
+      return new Promise(function (res) { release = res; });
+    },
+    explain: function (e) { return (e && e.message) || '识读失败'; }
+  };
+  var file = { type: 'image/png', name: 'shot.png', size: 1024 };
+
+  w.JX.shotFeed(file);
+  await wait(120);
+
+  okA('第一遍出结果就渲染，不等复核（长图 2~3 分钟能看到全部场次）', async function () {
+    assert.strictEqual(doc0.querySelectorAll('#shot-rows tr').length, 2, '应立刻显示 2 场');
+    assert.ok(/识读完成/.test(bodyText(w)), '缺少识读完成提示：' + bodyText(w).slice(0, 120));
+    var td = doc0.querySelector('[data-pk="001|胜平负"]').parentNode;
+    assert.ok(/ct-ok/.test(td.className), '还没复核时应是浅黄待复核：' + td.className);
+    assert.strictEqual(doc0.querySelectorAll('.cell-diff').length, 0, '还没复核就标了红');
+    assert.ok(calls.indexOf('recheck') > -1, '勾了校准却没触发第二遍');
+  });
+
+  /* 第二遍返回：第 2 场比分不一致 + 第 3 场只有复核读到 */
+  release({
+    slices: 2,
+    diffs: [
+      { home: FX[1].home.name, away: FX[1].away.name, no: '002', play: '比分', a: '0:0', b: '1:1' },
+      {
+        home: FX[2].home.name, away: FX[2].away.name, no: '003', all: true,
+        row: { home: FX[2].home.name, away: FX[2].away.name, plays: { '胜平负': '负', '总进球': '3球' } }
+      }
+    ]
+  });
+  await wait(200);
+
+  okA('不一致只标红不改值：值仍是第一遍读到的', async function () {
+    assert.strictEqual(val(w, '[data-pk="002|比分"]'), '0:0', '复核值把第一遍覆盖了');
+    var td = doc0.querySelector('[data-pk="002|比分"]').parentNode;
+    assert.ok(/ct-diff/.test(td.className), '不一致应标浅红：' + td.className);
+    assert.ok(doc0.querySelector('.cell-diff'), '缺少「≠」标记');
+    assert.ok(/两遍不一致 1 格/.test(bodyText(w)), '提示里没报差异格数');
+  });
+
+  okA('第一遍漏读的整场被补进表格，并标明「第一遍漏读」', async function () {
+    assert.strictEqual(doc0.querySelectorAll('#shot-rows tr').length, 3, '补录后应为 3 场');
+    assert.strictEqual(val(w, '[data-pk="003|胜平负"]'), '客胜');
+    assert.ok(/第一遍漏读/.test(bodyText(w)), '缺少「第一遍漏读」标注');
+    assert.ok(/另有 1 场/.test(bodyText(w)), '提示里没报补录场次');
+  });
+
+  okA('人工改一格 → 浅蓝（第二次复核完成），保存后痕迹跟着行走', async function () {
+    type(w, '[data-pk="002|比分"]', '1:1');
+    var td = doc0.querySelector('[data-pk="002|比分"]').parentNode;
+    assert.ok(/ct-rev/.test(td.className), '人工复核后应是浅蓝：' + td.className);
+    assert.strictEqual(doc0.querySelectorAll('.cell-diff').length, 0, '复核后不该还留 ≠');
+    /* 手改是草稿态，按「保存草稿」才落库 */
+    click(w, '[data-shot-save]');
+    var v = w.JX.shot.batches(TODAY)[0].rows.filter(function (r) { return String(r.no) === '002'; })[0];
+    assert.ok(v && v.reviewed && v.reviewed['比分'], '复核痕迹没写进批次');
+    assert.ok(!(v.verify && v.verify['比分']), '人工复核后不该再留着「两遍不一致」');
+  });
+
+  /* 复核失败：已出的结果不受影响 */
+  var Q = await page();
+  Q.w.JX.cloud = {
+    recognize: function () { return Promise.resolve(JSON.parse(JSON.stringify(recog))); },
+    canRecheck: function () { return true; },
+    recheck: function () { return Promise.reject(new Error('网关超时')); },
+    explain: function (e) { return '识读后端等模型超时：' + (e && e.message); }
+  };
+  await Q.w.JX.shotFeed(file);
+  await wait(120);
+
+  okA('复核失败不影响已出的结果（表格还在、可照常确认）', async function () {
+    assert.strictEqual(Q.doc.querySelectorAll('#shot-rows tr').length, 2, '复核失败把结果也弄丢了');
+    assert.ok(/自动校准没跑完/.test(bodyText(Q.w)), '缺少复核失败说明');
+    assert.ok(!Q.doc.querySelector('[data-shot-confirm]').hasAttribute('disabled'), '确认按钮不该被禁用');
+    assert.strictEqual(Q.w.JX.shot.batches(TODAY)[0].status, 'draft', '应仍是草稿');
+  });
+
+  /* 不勾「双读校准」：只跑第一遍 */
+  var R = await page();
+  var calls2 = [];
+  R.w.JX.cloud = {
+    recognize: function () { calls2.push('recognize'); return Promise.resolve(JSON.parse(JSON.stringify(recog))); },
+    canRecheck: function () { return true; },
+    recheck: function () { calls2.push('recheck'); return Promise.resolve({ slices: 1, diffs: [] }); },
+    explain: function (e) { return 'err'; }
+  };
+  var cb = R.doc.getElementById('shot-verify');
+  assert.ok(cb, '缺少「双读校准」开关');
+  cb.checked = false;
+  await R.w.JX.shotFeed(file);
+  await wait(120);
+
+  okA('取消勾选「双读校准」→ 只跑第一遍，不浪费第二次调用', async function () {
+    assert.strictEqual(calls2.indexOf('recheck'), -1, '没勾选却仍跑了第二遍');
+    assert.strictEqual(R.doc.querySelectorAll('#shot-rows tr').length, 2, '第一遍结果应正常显示');
+    assert.ok(/浅黄＝待你复核/.test(bodyText(R.w)), '缺少底色说明');
+  });
+}
+
+/* ==========================================================================
+   C. 串关模拟页：唯一数据源
    ========================================================================== */
 function simRows(tag) {
   return SHOT.rows.slice(0, 5).map(function (r, i) {
@@ -404,6 +619,7 @@ async function simPart() {
   onlyDraft[TODAY] = { active: 'bd', batches: [batch('bd', '2026-12-13T10:00:00Z', 'draft', simRows('draft'))] };
   var wd = loadPage('sim.html', { storage: { 'jx.shot.v2': JSON.stringify(onlyDraft) } });
   await wait(200);
+  wd.JX.shot.__now = tsAt('09:00');   /* 夹具 20:00 开赛，把「现在」钉在上午，否则都算已开赛 */
   wd.JX_DATA.matches = simFixture(wd);
   wd.JX.rerender();
   await wait(300);
@@ -428,6 +644,7 @@ async function simPart() {
   };
   var w2 = loadPage('sim.html', { storage: { 'jx.shot.v2': JSON.stringify(mixed) } });
   await wait(200);
+  w2.JX.shot.__now = tsAt('09:00');
   w2.JX_DATA.matches = simFixture(w2);
   w2.JX.rerender();
   await wait(300);
@@ -450,6 +667,15 @@ async function simPart() {
     assert.ok(w2.document.getElementById('sim-body').innerHTML.indexOf('截图清单依据') > -1, '缺少截图清单依据标签');
   });
 
+  ok('已开赛的场次不进串关腿池', function () {
+    w2.JX.shot.__now = tsAt('21:00');     /* 夹具 20:00 开赛，此时全部已开赛 */
+    click(w2, '[data-ssrc="official"]');
+    click(w2, '[data-ssrc="shot"]');
+    var b = w2.document.getElementById('sim-body').innerHTML;
+    assert.strictEqual(b.indexOf('主胜、平局'), -1, '已开赛的场次不该出现在腿池');
+    assert.strictEqual(b.indexOf('截图清单依据'), -1, '已开赛的场次不该产出截图依据的组合');
+  });
+
   ok('切回官方推荐可用', function () {
     click(w2, '[data-ssrc="official"]');
     assert.strictEqual(w2.document.getElementById('sim-body').innerHTML.indexOf('截图清单依据'), -1,
@@ -459,6 +685,8 @@ async function simPart() {
 
 (async function () {
   await inboxPart();
+  await autoCalPart();
+  await twoStagePart();
   await simPart();
   console.log('\n' + (errors.length ? '✗ 失败 ' + errors.length + ':' : '✓ 全部通过 ' + pass + ' 项'));
   errors.forEach(function (e) { console.log('  -', e); });

@@ -110,6 +110,9 @@
   /* 单场的「截图清单腿池」 */
   function shotRecsFor(m) {
     if (!global.JX.shot) return [];
+    /* 已开赛的场次不进腿池：停售即不可投注，串进去就是一张废票；
+       页面表格里也已经隐藏，两边口径必须一致 */
+    if (global.JX.shot.started && global.JX.shot.started(m)) return [];
     var row = shotIdx.byId[String(m.matchId)] ||
       shotIdx.byNo[String(m.no)] || shotIdx.byNo[String(m.matchNum || '')];
     if (!row) return [];

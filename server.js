@@ -34,7 +34,7 @@ var KEY = process.env.JX_KEY || 'wbpk_bUoKB3Q5pqs72HNgrRIBUI_eDDe7BZLsLrXKJKZKHh
 var ALLOW = (process.env.JX_ALLOW_ORIGINS ||
   'https://ayang8091.github.io,https://www.ayang8091.github.io,null').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 var MAX_BODY = 8 * 1024 * 1024;
-var RL_WINDOW = 10 * 60 * 1000, RL_MAX = 40;
+var RL_WINDOW = 10 * 60 * 1000, RL_MAX = 80;
 
 var MIME = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',

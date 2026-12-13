@@ -817,6 +817,7 @@ input[type="checkbox"][data-leg] {
 }
 .shot-alert.err { background: var(--win-soft); border-color: #f3c9c9; color: #a81f1f; }
 .shot-alert.ok { background: var(--lose-soft); border-color: #bfe6d8; color: #0a6b4a; }
+.shot-alert.warn { background: #fffbee; border-color: #f0d9a8; color: #8a5a10; }
 
 /* 投喂区 */
 .shot-drop {
@@ -845,6 +846,8 @@ input[type="checkbox"][data-leg] {
 .shot-tbl tr.unmatched td { background: rgba(207,43,43,.05); }
 .shot-no { font-family: var(--mono); font-weight: 700; color: var(--brand); white-space: nowrap; }
 .shot-team { white-space: nowrap; }
+/* 联赛名只有两三个字，被挤压时会竖排成「英/超」，窄屏尤其难看 */
+.shot-lg { white-space: nowrap; }
 .shot-tbl input.pk {
   width: 100%; min-width: 92px; font: inherit; font-size: 12px; padding: 4px 6px;
   border: 1px solid var(--line-2); border-radius: 5px; background: #fff; color: var(--ink);
@@ -873,6 +876,13 @@ input[type="checkbox"][data-leg] {
    每个格子带自己的状态：ok / miss（官方开卖但空着）/ bad（值不合法）/
    unsold（官方没开售却填了）/ off（官方未开售，正常留空） */
 .shot-tbl td.ct { position: relative; }
+/* 自动校准的三色语义：底色回答「这格能不能用」，不是「这格有没有值」
+   浅黄 = 自动校准通过、等你复核｜浅蓝 = 你已复核过｜浅红 = 必须你拍板 */
+.shot-tbl td.ct-ok input.pk { border-color: #dcc487; background: #fffbee; }
+.shot-tbl td.ct-rev input.pk { border-color: #9dc0e6; background: #eff6ff; }
+.shot-tbl td.ct-rev input.pk.on { border-color: #7fb0dd; }
+.shot-tbl td.ct-diff input.pk { border-color: #d98b84; background: #fff1f0; }
+.shot-tbl td.ct-diff input.pk.on { border-color: #d98b84; }
 .shot-tbl td.ct-miss input.pk:not(.on) { border-style: dashed; border-color: rgba(196,138,42,.55); }
 .shot-tbl td.ct-bad input.pk { border-color: var(--win); background: #fff7f6; }
 .shot-tbl td.ct-unsold input.pk { border-color: var(--win); background: repeating-linear-gradient(45deg,#fff,#fff 4px,#fff3f2 4px,#fff3f2 8px); }
@@ -880,5 +890,11 @@ input[type="checkbox"][data-leg] {
   position: absolute; top: 2px; right: 2px;
   width: 11px; height: 11px; line-height: 11px; text-align: center;
   border-radius: 50%; background: var(--win); color: #fff;
+  font-size: 9px; font-style: normal; font-weight: 700;
+}
+.shot-tbl .cell-diff {
+  position: absolute; top: 2px; right: 2px;
+  width: 11px; height: 11px; line-height: 11px; text-align: center;
+  border-radius: 50%; background: #d98b84; color: #fff;
   font-size: 9px; font-style: normal; font-weight: 700;
 }

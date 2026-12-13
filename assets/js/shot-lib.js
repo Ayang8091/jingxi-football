@@ -193,7 +193,12 @@
         league: r.league, time: r.time, home: r.home, away: r.away,
         picks: JSON.parse(JSON.stringify(r.picks || {})),
         matched: r.matched !== false, nameMatched: !!r.nameMatched,
-        official: r.official || null, edited: !!r.edited, note: r.note || ''
+        official: r.official || null, edited: !!r.edited, note: r.note || '',
+        /* 自动校准的痕迹要跟着行一起存：
+           verify   = 两遍识读不一致的格子 { 玩法: {a:第一遍, b:复核} }
+           reviewed = 人工已经复核过的玩法 { 玩法: 1 } */
+        verify: r.verify ? JSON.parse(JSON.stringify(r.verify)) : null,
+        reviewed: r.reviewed ? JSON.parse(JSON.stringify(r.reviewed)) : null
       };
     });
   }
@@ -242,6 +247,40 @@
     d.batches.forEach(function (x) { if (x.id === id) b = x; });
     if (!b) { return addBatch(date, rows, { source: 'manual' }); }
     b.rows = rows;
+    storeSave(all);
+    delete docs[date];
+    return docOf(b, date);
+  }
+
+  /* 复核结果写回批次：只写 verify 标记，**不动 picks 的值**
+     （第二遍也可能读错，用错覆盖对是净损失；差异交给人工拍板）
+     diffs: [{no,home,away,play,a,b}] 或 [{no,home,away,all:true,row}] */
+  function patchVerify(date, batchId, diffs) {
+    var all = migrate();
+    var d = all[date];
+    if (!d || !Array.isArray(d.batches)) return null;
+    var id = batchId || d.active;
+    var b = null;
+    d.batches.forEach(function (x) { if (x.id === id) b = x; });
+    if (!b || !diffs || !diffs.length) return b ? docOf(b, date) : null;
+
+    var byNo = {}, byName = {};
+    (b.rows || []).forEach(function (r) {
+      var no = String(r.no == null ? '' : r.no);
+      if (/^\d+$/.test(no)) byNo[('00' + no).slice(-3)] = r;     /* u1/u2 是未匹配行的内部键，不参与按编号对位 */
+      byName[String(r.home || '').trim() + '|' + String(r.away || '').trim()] = r;
+    });
+
+    diffs.forEach(function (df) {
+      if (!df) return;
+      var no = String(df.no == null ? '' : df.no).replace(/\D/g, '');
+      var r = (no && byNo[('00' + no).slice(-3)]) ||
+        byName[String(df.home || '').trim() + '|' + String(df.away || '').trim()];
+      if (!r) return;
+      if (df.all) { (r.verify || (r.verify = {})).__all = true; return; }
+      if (!df.play) return;
+      (r.verify || (r.verify = {}))[df.play] = { a: df.a, b: df.b };
+    });
     storeSave(all);
     delete docs[date];
     return docOf(b, date);
@@ -322,6 +361,9 @@
     }
     if (play === '半全场') return num((raw.hafu || {})[HMAP[s]]);
     if (play === '比分') {
+      /* 「胜其他 / 平其他 / 负其他」在官方 crs 里是三档独立赔率：s1sh / s1sd / s1sa */
+      var oth = { '胜其他': 's1sh', '平其他': 's1sd', '负其他': 's1sa' }[s];
+      if (oth) return num((raw.crs || {})[oth]);
       var mc = /^(\d+)\s*[:：]\s*(\d+)$/.exec(s);
       if (!mc) return null;
       return num((raw.crs || {})['s' + pad2(mc[1]) + 's' + pad2(mc[2])]);
@@ -427,12 +469,15 @@
     return k != null && nowTs() >= k;
   }
 
+  /* 比分玩法：除了「主:客」数字比分，竞彩还有三档「其他」——
+     胜其他 / 平其他 / 负其他（官方 crs 里各有独立赔率 s1sh / s1sd / s1sa）。
+     少了这三项，截图里读到「负其他」就会被当成错值标红、还会被「按官方口径修正」删掉。 */
   var LEGAL = {
     '胜平负': /^(主胜|平局|客胜)$/,
     '让球胜平负': /^(让胜|让平|让负)$/,
     '总进球': /^([0-7]球|7\+球)$/,
     '半全场': /^(胜胜|胜平|胜负|平胜|平平|平负|负胜|负平|负负)$/,
-    '比分': /^\d{1,2}:\d{1,2}$/
+    '比分': /^(\d{1,2}:\d{1,2}|胜其他|平其他|负其他)$/
   };
   function legal(play, v) {
     var re = LEGAL[play];
@@ -446,6 +491,7 @@
     load: load,
     loadForSim: loadForSim,
     saveRows: saveRows,
+    patchVerify: patchVerify,
     addBatch: addBatch,
     batches: batches,
     activeBatch: activeBatch,

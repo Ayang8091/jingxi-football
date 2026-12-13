@@ -321,9 +321,9 @@
     try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
   }
 
-  async function callSlice(dataURL, idx, total, tried, noRF) {
+  async function callSlice(dataURL, idx, total, tried, noRF, preferModel, temp) {
     tried = tried || [];
-    var model = pickModel(null, tried);
+    var model = pickModel(preferModel || null, tried);
     if (!model) throw new Error('模型清单为空，无法识读');
     var body = {
       model: model.id,
@@ -337,7 +337,7 @@
         }
       ],
       stream: true,
-      temperature: 0.1
+      temperature: (typeof temp === 'number') ? temp : 0.1
     };
     /* 部分网关对视觉请求不接受 response_format：先带，被拒再摘掉重试 */
     if (!noRF) body.response_format = { type: 'json_object' };
@@ -350,17 +350,52 @@
       var code = (e && e.code) || (e && e.error && e.error.code) || '';
       /* 1) 参数被拒 → 摘掉 response_format 同模型重试 */
       if (!noRF && /request_|invalid/i.test(code)) {
-        return callSlice(dataURL, idx, total, tried, true);
+        return callSlice(dataURL, idx, total, tried, true, preferModel, temp);
       }
       /* 2) 模型不吃图 / 未开放 → 换下一个候选模型（最多换 2 个） */
       if (tried.length < 2 && /model_not|model_|request_|invalid/i.test(code || e.message || '')) {
-        return callSlice(dataURL, idx, total, tried.concat([model.id]), noRF);
+        return callSlice(dataURL, idx, total, tried.concat([model.id]), noRF, preferModel, temp);
       }
       throw e;
     }
   }
 
-  /* 主入口：file → {date, rows} */
+  /* ------------------------------------------------------- 双读自动校准
+     为什么要两遍：视觉模型读长图会偶发错读/漏读，一遍读出来看着都「合法」，
+     人工很难逐格核。第二遍**换一个模型、换一个温度**独立重读同一段，
+     两遍一致 = 高置信（浅黄，等你复核）；不一致 = 真有分歧（浅红，必须你拍板）。
+     ⚠ 不一致时**不覆盖**第一遍的值：第二遍也可能错，用错覆盖对是净损失。 */
+  function vparts(v) {
+    return String(v == null ? '' : v)
+      .replace(/[，、／|;；]+/g, '/')
+      .split('/').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function vnorm(v) {
+    var out = vparts(v).map(function (s) {
+      if (s.indexOf('让') === 0) return /^让胜?$/.test(s) ? '让胜' : s;
+      if (/^(胜|主胜)$/.test(s)) return '主胜';
+      if (/^(平|平局)$/.test(s)) return '平局';
+      if (/^(负|客胜)$/.test(s)) return '客胜';
+      if (s === '7+球') return '7+球';
+      if (/^(\d+)\s*球$/.test(s)) return (+RegExp.$1) + '球';
+      var c = /^(\d{1,2})\s*[:：]\s*(\d{1,2})$/.exec(s);
+      if (c) return (+c[1]) + ':' + (+c[2]);
+      return s;
+    });
+    out.sort();
+    return out.join('|');
+  }
+  function rowKey(r) {
+    var no = String((r && r.no) == null ? '' : r.no).replace(/\D/g, '');
+    if (no) return 'n:' + ('00' + no).slice(-3);
+    return 'm:' + String(r.home || '').trim() + '|' + String(r.away || '').trim();
+  }
+  /* 主入口（第一遍）：file → {date, rows, runId}
+     ⚠ 双读校准**不在这里等**：网关每段要 20-60 秒，一张长图并行双读会把
+     等待时间从 2~3 分钟推到 5~10 分钟，用户等不起。所以第一遍先出结果，
+     要复核再调 recheck()（用同一批切片、同模型不同温度再读一遍）。 */
+  var lastRun = null;
+
   async function recognize(file, onStep) {
     var step = onStep || function () { };
     step('正在准备识读引擎…');
@@ -368,12 +403,15 @@
     step('正在切分截图…');
     var img = await fileToImage(file);
     var parts = slicesOf(img);
-    var all = [], date = '';
+    var model = pickModel(null, []);
+    var all = [], date = '', sliceRows = [];
     for (var i = 0; i < parts.length; i++) {
       step('识读第 ' + (i + 1) + ' / ' + parts.length + ' 段…');
-      var doc = await callSlice(parts[i].dataURL, i, parts.length);
+      var doc = await callSlice(parts[i].dataURL, i, parts.length, [], false, model && model.id, 0.1);
       if (doc && doc.date && !date) date = String(doc.date).trim();
-      (doc && doc.rows ? doc.rows : []).forEach(function (r) { all.push(r); });
+      var rs = (doc && doc.rows) ? doc.rows : [];
+      sliceRows.push(rs);
+      rs.forEach(function (r) { all.push(r); });
     }
     /* 切片之间有重叠，同一场会被读到两次，需要合并去重。
        ⚠ 不能按「编号」去重：新版提示词要求模型**不要输出编号**（图里本来就没有），
@@ -389,22 +427,71 @@
         key = 'n:' + r.no;
       } else {
         var h = String(r.home == null ? '' : r.home).trim();
-        var a = String(r.away == null ? '' : r.away).trim();
-        if (!h || !a) return;          /* 连队名都读不到的行没有意义 */
-        key = 'm:' + h + '|' + a;
+        var a2 = String(r.away == null ? '' : r.away).trim();
+        if (!h || !a2) return;          /* 连队名都读不到的行没有意义 */
+        key = 'm:' + h + '|' + a2;
       }
       if (!by[key]) order.push(key);
       by[key] = r;                     /* 后读到的覆盖先读到的（重叠段里更靠中间、更清楚） */
     });
     var rows = order.map(function (k) { return by[k]; });
-    return { date: date, rows: rows, slices: parts.length };
+    /* 复核要用的切片与「第一遍每段读到什么」都留在内存里 */
+    lastRun = { at: Date.now(), slices: parts.map(function (p) { return p.dataURL; }), sliceRows: sliceRows, model: model };
+    return { date: date, rows: rows, slices: parts.length, runId: lastRun.at };
+  }
+
+  /* 第二遍：同一批切片、同模型不同温度再读一遍，逐格比对第一遍。
+     返回 { diffs: [{home,away,no,play,a,b}|{home,away,all:true}], slices } —— 
+     只报差异，不改值：第二遍也可能错，用错覆盖对是净损失。 */
+  async function recheck(onStep) {
+    if (!lastRun) throw new Error('没有可复核的识读结果，请先识读一张截图');
+    var step = onStep || function () { };
+    var slices = lastRun.slices, rowsBy = lastRun.sliceRows, model = lastRun.model;
+    var diffs = [], pairs = 0;
+    for (var i = 0; i < slices.length; i++) {
+      step('复核第 ' + (i + 1) + ' / ' + slices.length + ' 段…');
+      var d2 = null;
+      try { d2 = await callSlice(slices[i], i, slices.length, [], false, model && model.id, 0.4); } catch (e) { d2 = null; }
+      if (!d2) continue;
+      pairs++;
+      var A = { rows: rowsBy[i] || [] };
+      compareInto(A, d2, diffs);
+    }
+    return { diffs: diffs, slices: pairs };
+  }
+
+  function compareInto(A, B, out) {
+    var idx = {};
+    (B.rows || []).forEach(function (r) { if (r) idx[rowKey(r)] = r; });
+    (A.rows || []).forEach(function (r) {
+      if (!r) return;
+      var b = idx[rowKey(r)];
+      if (!b) return;
+      var pa = r.plays || {}, pb = b.plays || {};
+      Object.keys(Object.assign({}, pa, pb)).forEach(function (play) {
+        var va = vnorm(pa[play]), vb = vnorm(pb[play]);
+        if (va === vb) return;
+        out.push({
+          home: String(r.home || ''), away: String(r.away || ''), no: r.no || '',
+          play: play, a: String(pa[play] == null ? '' : pa[play]), b: String(pb[play] == null ? '' : pb[play])
+        });
+      });
+    });
+    /* 只有复核这一遍读到的场次 = 第一遍漏读，整行标出来让人看 */
+    var seen = {};
+    (A.rows || []).forEach(function (r) { if (r) seen[rowKey(r)] = 1; });
+    (B.rows || []).forEach(function (r) {
+      if (!r || seen[rowKey(r)]) return;
+      if (!r.home && !r.away) return;
+      out.push({ home: String(r.home || ''), away: String(r.away || ''), no: r.no || '', all: true, row: r });
+    });
   }
 
   /* 错误文案：把云服务的 code 翻成人话（不暴露后端细节） */
   function explain(e) {
     var code = (e && e.error && e.error.code) || (e && e.code) || '';
     var tag = code ? '[' + code + '] ' : '';
-    if (code === 'rate_limited') return tag + '识读接口调用太频繁（同一网络 10 分钟 40 次上限），等几分钟再试。';
+    if (code === 'rate_limited') return tag + '识读接口调用太频繁（同一网络 10 分钟 80 次上限），等几分钟再试。';
     if (code === 'proxy_upstream_error' || /^proxy_5/.test(code)) return tag + '识读后端连不上模型网关，稍后再试（通常是临时网络问题）。';
     if (code === 'proxy_upstream_timeout' || code === 'upstream_timeout') return tag + '识读后端等模型超时，稍后再试；长图建议先裁剪成两半再传。';
     if (code === 'body_too_large') return tag + '这张图太大了（单张上限 8MB），先压缩或裁剪再传。';
@@ -425,6 +512,8 @@
     ready: ready,
     models: function () { return models || []; },
     recognize: recognize,
+    recheck: recheck,
+    canRecheck: function () { return !!lastRun; },
     explain: explain,
     config: CFG,
     proxy: PROXY,

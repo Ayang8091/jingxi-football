@@ -21,7 +21,7 @@
   var PLAYS = S.PLAYS;
   var PLAY_OFFICIAL = { '胜平负': 'hasHad', '让球胜平负': 'hasHhad', '总进球': 'hasTtg', '半全场': 'hasHafu', '比分': 'hasCrs' };
 
-  var state = { date: '', doc: null, dates: [], loaded: false, dirty: 0, recognizing: false, msg: '', msgCls: '' };
+  var state = { date: '', doc: null, dates: [], loaded: false, dirty: 0, recognizing: false, msg: '', msgCls: '', showUnmatched: false };
 
   function bjDate(d) {
     d = d || new Date();
@@ -41,6 +41,35 @@
       if (String(ms[j].no || '') === String(row.matchNum || row.no)) return ms[j];
     }
     return null;
+  }
+
+  /* 这一场是否已开赛：优先用官方赛程判定；没对上官方的行按它自己的时间算 */
+  function rowStarted(r) {
+    if (!r) return false;
+    var m = matchOf(r);
+    if (m) return !!(S.started && S.started(m));
+    return !!(S.started && S.started({ businessDate: (state.doc && state.doc.date) || state.date, time: r.time }));
+  }
+
+  /* 表格里真正显示的行：已开赛的一律不显示；没匹对官方的默认收起 */
+  function shownRows() {
+    var d = state.doc;
+    if (!d || !d.rows) return [];
+    return d.rows.filter(function (r) {
+      if (rowStarted(r)) return false;
+      if (r.matched === false && !state.showUnmatched) return false;
+      return true;
+    });
+  }
+
+  /* 被隐掉的行数（页面顶部要如实交代，不能悄悄少几场） */
+  function hiddenStats() {
+    var out = { started: 0, unmatched: 0 };
+    ((state.doc && state.doc.rows) || []).forEach(function (r) {
+      if (rowStarted(r)) { out.started++; return; }
+      if (r.matched === false) out.unmatched++;
+    });
+    return out;
   }
 
   function loadAll() {
@@ -183,7 +212,9 @@
     }
     var ok = d.status === 'confirmed';
     var empty = d.status === 'empty';
-    var miss = d.rows.filter(function (r) { return r.matched === false; }).length;
+    var hs = hiddenStats();
+    var shown = shownRows().length;
+    var miss = shownRows().filter(function (r) { return r.matched === false; }).length;
     var badge = ok ? '已确认 · 串关可用' : (empty ? '未识读 · 预测列为空' : '草稿 · 未联动');
     return '<div class="wrap"><div class="shot-strip">' +
       '<div class="sb-in">' +
@@ -192,8 +223,11 @@
         '<span class="sb-meta">' +
           (empty
             ? '官方赛程骨架 ' + d.rows.length + ' 场 · 预测列留空，等识读'
-            : '识别 ' + d.rows.length + ' 场 · 匹配 ' + d.matchedCount + '/' + d.rows.length +
-              (miss ? ' · 未匹配 ' + miss : '') + ' · 玩法 ' + d.plays.filter(function (p) { return usedPlays()[p]; }).length + ' 种') +
+            : '显示 ' + shown + ' 场 · 匹配 ' + d.matchedCount + '/' + d.rows.length +
+              (miss ? ' · 未匹配 ' + miss : '') +
+              (hs.started ? ' · 已隐藏 ' + hs.started + ' 场已开赛' : '') +
+              (hs.unmatched && !state.showUnmatched ? ' · 已隐藏 ' + hs.unmatched + ' 场未匹对' : '') +
+              ' · 玩法 ' + d.plays.filter(function (p) { return usedPlays()[p]; }).length + ' 种') +
         '</span>' +
         '<span class="sb-right">' +
           '<span class="shot-badge' + (ok ? ' ok' : '') + '">' + badge + '</span>' +
@@ -230,6 +264,9 @@
         '<button class="btn-brand" data-shot-pick type="button">选择截图</button>' +
         '<span class="tiny muted">或把图片拖到这里 · 支持 jpg / png</span>' +
       '</div>' +
+      '<label class="tiny muted" style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer">' +
+        '<input type="checkbox" id="shot-verify" checked> 识读完自动校准：同一模型换采样再读一遍，逐格比对（两遍不一致的格子标浅红、值不覆盖，留给你拍板）' +
+      '</label>' +
       '<div id="shot-prev-wrap" class="shot-prev-wrap" hidden><img id="shot-prev" alt="截图预览"></div>' +
       '<div id="shot-up-msg" class="shot-up-msg"></div>' +
       '</div>';
@@ -243,7 +280,8 @@
       '<div class="shot-note mt16">识读口径：截图里有的玩法<b>照搬</b>（一格两个结果就留两个，不压缩成「概率最高一条」）；' +
       '截图没给的玩法<b>留空不补</b>；值里带「让」字归<b>让球胜平负</b>，不带归标准胜平负；' +
       '截图没有赔率，<b>赔率一律取官方 SP</b>。识读走云视觉模型（本地 OCR 读不出彩色胶囊里的小字），' +
-      '结果先落为草稿，下面是核准表格。</div>' +
+      '结果先落为草稿，下面是核准表格。长图约 2~3 分钟先出全部场次；勾了自动校准会再跑第二遍逐格比对，' +
+      '<b>不一致只标红、不改值</b>，由你拍板。</div>' +
       '</div></div></div>';
   }
 
@@ -263,12 +301,14 @@
   }
 
   function calTotals() {
-    var t = { rows: 0, sold: 0, ok: 0, miss: 0, bad: 0, unsold: 0, missPlays: {}, badPlays: {} };
-    (state.doc ? state.doc.rows : []).forEach(function (r) {
+    var t = { rows: 0, sold: 0, ok: 0, miss: 0, bad: 0, unsold: 0, diff: 0, missPlays: {}, badPlays: {} };
+    shownRows().forEach(function (r) {
       t.rows++;
       var c = calOf(r);
       t.sold += c.total; t.ok += c.ok;
       t.miss += c.missing.length; t.bad += c.invalid.length; t.unsold += c.unsold.length;
+      t.diff += Object.keys(r.verify || {}).filter(function (k) { return k !== '__all'; })
+        .filter(function (k) { return !(r.reviewed && r.reviewed[k]); }).length;
       c.missing.forEach(function (p) { t.missPlays[p] = (t.missPlays[p] || 0) + 1; });
       c.invalid.forEach(function (p) { t.badPlays[p] = (t.badPlays[p] || 0) + 1; });
     });
@@ -288,10 +328,11 @@
     var top = Object.keys(t.missPlays).sort(function (a, b) { return t.missPlays[b] - t.missPlays[a]; })
       .map(function (p) { return p + ' ' + t.missPlays[p]; }).slice(0, 3).join('、');
     var badTop = Object.keys(t.badPlays).map(function (p) { return p + ' ' + t.badPlays[p]; }).slice(0, 3).join('、');
-    var clean = !t.miss && !t.bad && !t.unsold;
+    var clean = !t.miss && !t.bad && !t.unsold && !t.diff;
     return '<span class="tiny' + (clean ? ' muted' : '') + '">' +
-      (clean ? '✓ 逐格校准通过：' : '⚑ 逐格校准：') +
+      (clean ? '✓ 自动校准通过：' : '⚑ 自动校准：') +
       t.ok + '/' + t.sold + ' 格合规' +
+      (t.diff ? ' · 两遍识读不一致 ' + t.diff + ' 格' : '') +
       (t.miss ? ' · 空 ' + t.miss + ' 格' + (top ? '（' + U.esc(top) + '）' : '') : '') +
       (t.bad ? ' · 错值 ' + t.bad + ' 格' + (badTop ? '（' + U.esc(badTop) + '）' : '') : '') +
       (t.unsold ? ' · 官方未开售却填了 ' + t.unsold + ' 格' : '') +
@@ -301,20 +342,41 @@
   }
 
   /* ------------------------------------------------------------ ② 核准表格 */
+  /* 被隐藏的场次要如实交代：几场已开赛、几场没匹对，且都能一键展开看看 */
+  function hiddenBar(hs) {
+    if (!hs || (!hs.started && !hs.unmatched)) return '';
+    var bits = [];
+    if (hs.started) bits.push('<b>' + hs.started + '</b> 场已开赛（不参与联动）');
+    if (hs.unmatched) bits.push('<b>' + hs.unmatched + '</b> 场没匹对官方（编号/主客队不一致，不参与联动）');
+    return '<div class="shot-acts" style="border-top:1px dashed var(--line);background:var(--panel-2)">' +
+      '<span class="tiny muted">已隐藏：' + bits.join(' · ') + '</span><span class="spacer"></span>' +
+      (hs.unmatched
+        ? '<button class="btn-ghost" data-shot-showun>' + (state.showUnmatched ? '收起未匹对的 ' + hs.unmatched + ' 场' : '显示未匹对的 ' + hs.unmatched + ' 场') + '</button>'
+        : '') +
+      '</div>';
+  }
+
   function tableCard() {
     var d = state.doc;
     var ok = d.status === 'confirmed';
     var empty = d.status === 'empty';
-    var rows = d.rows.map(rowHTML).join('');
+    var list = shownRows();
+    var hs = hiddenStats();
+    var rows = list.map(rowHTML).join('');
     var head2 = '<tr><th>编号</th><th>时间</th><th>联赛</th><th>主队</th><th>客队</th>' +
       PLAYS.map(function (p) { return '<th>' + p + '</th>'; }).join('') +
       '<th>核对</th></tr>';
+    var tableBody = list.length
+      ? '<div class="card-b flush"><div class="scrollx"><table class="shot-tbl"><thead>' + head2 + '</thead><tbody id="shot-rows">' + rows + '</tbody></table></div></div>'
+      : '<div class="card-b center muted">当前没有可核准的场次' +
+        (hs.started || hs.unmatched ? '：已开赛 / 未匹对官方的场次已被隐藏（见上方说明）。' : '。') + '</div>';
     return '<div class="wrap mt16"><div class="card">' +
-      '<div class="card-h"><h2>② 人工核准 · ' + d.rows.length + ' 场</h2>' +
+      '<div class="card-h"><h2>② 人工核准 · ' + list.length + ' 场</h2>' +
         '<span class="hint">' + (empty
           ? '尚未识读 · 预测列留空，上传截图后自动填入'
           : '直接改格子即可；多个结果用逗号分隔（如 <code>主胜,平局</code>）') + '</span></div>' +
-      '<div class="card-b flush"><div class="scrollx"><table class="shot-tbl"><thead>' + head2 + '</thead><tbody id="shot-rows">' + rows + '</tbody></table></div></div>' +
+      tableBody +
+      hiddenBar(hs) +
       calStrip() +
       '<div class="shot-acts">' +
         (ok
@@ -339,27 +401,49 @@
   }
 
   function unmatchedCount() {
-    return (state.doc ? state.doc.rows : []).filter(function (r) { return r.matched === false; }).length;
+    return shownRows().filter(function (r) { return r.matched === false; }).length;
+  }
+
+  /* 一格的状态 = 这格到底能不能用：
+       off     官方未开售、也空着（正常）
+       unsold  官方未开售却填了值
+       miss    官方开售但空着（缺）
+       bad     值不在该玩法的合法选项里
+       diff    两遍识读不一致（必须人工拍板）
+       rev     人工已经复核过这一格
+       ok      自动校准通过，等着人工复核 */
+  function cellState(r, play) {
+    var vals = (r.picks && r.picks[play]) || [];
+    var key = PLAY_OFFICIAL[play];
+    var sold = !r.official || r.official[key] !== false;
+    if (!sold) return vals.length ? 'unsold' : 'off';
+    if (!vals.length) return 'miss';
+    if (vals.some(function (v) { return !S.legal(play, v); })) return 'bad';
+    if (r.reviewed && r.reviewed[play]) return 'rev';
+    if (r.verify && r.verify[play]) return 'diff';
+    return 'ok';
   }
 
   function rowHTML(r) {
     var m = matchOf(r);
     var cal = calOf(r);
+    var allDiff = !!(r.verify && r.verify.__all);
     var cells = PLAYS.map(function (play) {
       var key = PLAY_OFFICIAL[play];
       var has = !r.official || r.official[key] !== false;
       var vals = r.picks[play] || [];
       var val = vals.join(',');
+      var st = cellState(r, play);
       var tip = spTip(m, play, vals);
-      var state = !has ? (vals.length ? 'unsold' : 'off')
-        : (!vals.length ? 'miss' : (vals.filter(function (v) { return !S.legal(play, v); }).length ? 'bad' : 'ok'));
-      var cls = 'pk' + (val ? ' on' : '') + (state === 'bad' ? ' bad' : '') + (state === 'miss' ? ' miss' : '');
-      var mark = state === 'bad' ? '⚠ ' : (state === 'miss' ? '· ' : '');
-      return '<td class="ct ct-' + state + '">' +
+      var vv = r.verify && r.verify[play];
+      if (vv) tip = (tip ? tip + ' ｜ ' : '') + '两遍识读不一致：识读 ' + (vv.a || '空') + ' ／ 复核 ' + (vv.b || '空');
+      var cls = 'pk' + (val ? ' on' : '') + (st === 'bad' || st === 'unsold' ? ' bad' : '') + (st === 'miss' ? ' miss' : '');
+      return '<td class="ct ct-' + st + '">' +
         '<input class="' + cls + '" data-pk="' + U.esc(r.no + '|' + play) + '"' +
         ' value="' + U.esc(val) + '" placeholder="' + (has ? '—' : '官方未开') + '"' +
         (has ? '' : ' disabled') + (tip ? ' title="' + U.esc(tip) + '"' : '') + '>' +
-        (state === 'bad' ? '<i class="cell-bad" title="这个值不是「' + U.esc(play) + '」的合法选项">!</i>' : '') +
+        (st === 'bad' ? '<i class="cell-bad" title="这个值不是「' + U.esc(play) + '」的合法选项">!</i>' : '') +
+        (st === 'diff' ? '<i class="cell-diff" title="两遍识读不一致，请人工确认">≠</i>' : '') +
         '</td>';
     }).join('');
 
@@ -368,18 +452,20 @@
     if (r.matched === false) bits.push('<span class="shot-chk bad">✗ 未匹配官方</span>');
     else {
       var head = cal.total ? (cal.ok + '/' + cal.total + ' 玩法') : '—';
-      var cls2 = cal.missing.length || cal.invalid.length || cal.unsold.length ? 'warn' : 'ok';
+      var bads = cal.missing.length + cal.invalid.length + cal.unsold.length;
+      var cls2 = bads ? 'warn' : 'ok';
       bits.push('<span class="shot-chk ' + cls2 + '">' +
         (cls2 === 'ok' ? '✓ ' : '⚠ ') + head + '</span>');
       if (cal.missing.length) bits.push('<span class="tiny muted">缺 ' + U.esc(cal.missing.join('、')) + '</span>');
       if (cal.invalid.length) bits.push('<span class="tiny" style="color:var(--win)">错值 ' + U.esc(cal.invalid.join('、')) + '</span>');
       if (cal.unsold.length) bits.push('<span class="tiny muted">未开售 ' + U.esc(cal.unsold.join('、')) + '</span>');
+      if (allDiff) bits.push('<span class="tiny" style="color:var(--win)">第一遍漏读，这是复核补的</span>');
     }
     return '<tr data-no="' + U.esc(r.no) + '" data-batch="' + U.esc(state.doc && state.doc.batchId || '') + '"' +
       (r.matched === false ? ' class="unmatched"' : '') + '>' +
       '<td class="shot-no">' + U.esc(r.matchNum || (r.matched === false ? '—' : r.no)) + '</td>' +
       '<td class="num">' + U.esc(r.time || '—') + '</td>' +
-      '<td>' + U.esc(r.league || '—') + '</td>' +
+      '<td class="shot-lg">' + U.esc(r.league || '—') + '</td>' +
       '<td class="shot-team"><b>' + U.esc(r.home || '—') + '</b></td>' +
       '<td class="shot-team">' + U.esc(r.away || '—') + '</td>' +
       cells +
@@ -405,7 +491,7 @@
       '<div class="card-b">' +
       '<div class="mini-grid">' +
         '<div><div class="mg-l">清单状态</div><div class="mg-v">' + (ok ? '已确认' : '草稿') + '</div></div>' +
-        '<div><div class="mg-l">可联动场次</div><div class="mg-v">' + state.doc.rows.filter(function (r) { return r.matched !== false; }).length + ' 场</div></div>' +
+        '<div><div class="mg-l">可联动场次</div><div class="mg-v">' + shownRows().filter(function (r) { return r.matched !== false; }).length + ' 场</div></div>' +
         '<div><div class="mg-l">确认时间</div><div class="mg-v" style="font-size:13px">' + (ok && state.doc.confirmedAt ? U.esc(String(state.doc.confirmedAt).slice(0, 16).replace('T', ' ')) + ' UTC' : '—') + '</div></div>' +
       '</div>' +
       '<p class="small muted mt16 mb0">' +
@@ -471,6 +557,13 @@
     var calib = host.querySelector('[data-shot-calib]');
     if (calib) calib.addEventListener('click', doCalibrate);
 
+    /* 显示 / 收起没匹对官方的场次（数据一直在，只是默认不显示） */
+    var showun = host.querySelector('[data-shot-showun]');
+    if (showun) showun.addEventListener('click', function () {
+      state.showUnmatched = !state.showUnmatched;
+      render();
+    });
+
     var save = host.querySelector('[data-shot-save]');
     if (save) save.addEventListener('click', function () { doSave(false); });
 
@@ -531,9 +624,19 @@
     if (sels.length) row.picks[play] = sels; else delete row.picks[play];
     row.edited = true;
     row.matched = true;
+    /* 人工碰过这一格 = 已复核：底色转浅蓝，不再算「两遍不一致」 */
+    (row.reviewed || (row.reviewed = {}))[play] = 1;
+    if (row.verify) delete row.verify[play];
     t.classList.toggle('on', !!sels.length);
-    /* 立刻标红非法值 + 就地刷新校准条（不整页重绘，光标不跳） */
-    t.classList.toggle('bad', sels.some(function (v) { return !S.legal(play, v); }));
+    /* 立刻刷新这一格的底色 + 就地刷新校准条（不整页重绘，光标不跳） */
+    var td = t.parentNode;
+    if (td && td.className !== undefined) {
+      td.className = 'ct ct-' + cellState(row, play);
+      /* 人工改过之后，「≠ / !」这些系统标记要一并撤掉，别和人的判断打架 */
+      var marks = td.querySelectorAll('.cell-diff, .cell-bad');
+      for (var mi = 0; mi < marks.length; mi++) marks[mi].parentNode.removeChild(marks[mi]);
+    }
+    t.classList.toggle('bad', cellState(row, play) === 'bad');
     var cal = U.byId('shot-cal');
     if (cal) {
       cal.innerHTML = calStripInner();
@@ -546,7 +649,7 @@
   }
 
   function anyPick() {
-    return (state.doc ? state.doc.rows : []).some(function (r) {
+    return shownRows().some(function (r) {
       return Object.keys(r.picks || {}).some(function (k) { return (r.picks[k] || []).length; });
     });
   }
@@ -608,12 +711,19 @@
 
   function doExport() {
     var d = state.doc;
+    var rows = S.snapshotRows(d);
+    /* 被隐藏的行也一起导出（数据不丢），但打上 hidden 方便区分 */
+    d.rows.forEach(function (r, i) {
+      if (!rows[i]) return;
+      if (rowStarted(r)) rows[i].hidden = 'started';
+      else if (r.matched === false) rows[i].hidden = 'unmatched';
+    });
     var out = {
-      _note: '截图预测清单（人工核准后导出）。把本文件放到 api/inbox/shot-' + d.date + '.json 即可长期生效。',
+      _note: '截图预测清单（人工核准后导出）。hidden=started 为已开赛、hidden=unmatched 为没匹对官方，两者都不参与联动。把本文件放到 api/inbox/shot-' + d.date + '.json 即可长期生效。',
       date: d.date, status: d.status, source: d.source || 'vision',
       createdAt: d.createdAt, confirmedAt: d.confirmedAt,
-      rowCount: d.rows.length, matchedCount: d.matchedCount,
-      plays: PLAYS, rows: S.snapshotRows(d)
+      rowCount: rows.length, matchedCount: d.matchedCount,
+      plays: PLAYS, rows: rows
     };
     var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
     var a = document.createElement('a');
@@ -626,22 +736,31 @@
 
   /* --------------------------------------------------------------- 真识读
      上传 → 云视觉模型逐段识读 → 与官方赛程按「编号 + 主客队」对齐 → 落为草稿。
+     两段式（实测口径）：
+       ① 先出结果：一张长图 2~3 分钟就看到全部场次，浅黄等着你复核；
+       ② 再自动校准：勾了「双读校准」才跑第二遍（同模型不同采样），
+          逐格比对第一遍，**只标红不改值** —— 第二遍也可能读错。
      失败不静默：把云服务返回的 code 翻成人话显示在投喂区。 */
   function onFile(f) {
     if (!f) return;
     if (!/^image\//.test(f.type)) { flash('只支持图片文件。', 'err'); return; }
+    if (state.recognizing) { flash('上一张还在识读，等它出结果再传。', 'warn'); return; }
     var box = U.byId('shot-prev-wrap'), img = U.byId('shot-prev');
     try { img.src = URL.createObjectURL(f); box.hidden = false; } catch (e) { }
     if (!JX.cloud) { flash('云识读模块未加载（cloud.js），无法识别。', 'err'); return; }
 
     state.recognizing = true;
     state.msg = '';
+    var box2 = U.byId('shot-verify');
+    var wantVerify = !(box2 && box2.checked === false);
+    var step = function (text, pct) { progress(text, pct); };
     progress('正在准备识读引擎…', 0);
-    JX.cloud.recognize(f, function (text, pct) { progress(text, pct); })
+
+    return JX.cloud.recognize(f, step)
       .then(function (recog) {
         var doc = buildDocFrom(recog);
-        state.recognizing = false;
         if (!doc.rows.length) {
+          state.recognizing = false;
           progress('没读到任何一场：确认这张图是竞彩预测截图，或换一张更清晰的。', 100, true);
           return;
         }
@@ -653,17 +772,78 @@
           image: { name: (f && f.name) || '', size: (f && f.size) || 0, at: new Date().toISOString() }
         }) || doc;
         state.dirty = 0;
+        var hs = hiddenStats();
         state.msg = '识读完成：' + doc.rows.length + ' 场，匹配官方 ' + doc.matchedCount + ' 场' +
           (doc.skipped ? '，已跳过 ' + doc.skipped + ' 场已开赛' : '') +
-          '。这是一份独立批次（编号 ' + String(state.doc.batchId || '').slice(-4) + '），不会影响之前的识读结果。' +
-          '请逐格核对后按「确认并联动」。';
+          '；底色浅黄＝待你复核' +
+          (hs.unmatched ? '；另有 ' + hs.unmatched + ' 场没匹对官方，已收起（不参与联动）' : '') +
+          '。这是一份独立批次（编号 ' + String(state.doc.batchId || '').slice(-4) + '），不会影响之前的识读结果。';
         state.msgCls = 'ok';
+        /* 第一遍已落库：复核失败也不影响已出的结果，所以先渲染再复核 */
+        if (wantVerify && JX.cloud.canRecheck && JX.cloud.canRecheck()) {
+          state.msg += ' 正在自动校准：再跑一遍逐格比对，这期间表格先只读（不耽误你先看结果）。';
+          render();
+          return verifyPass(doc);
+        }
+        state.recognizing = false;
         render();
       })
       .catch(function (e) {
         state.recognizing = false;
-        var msg = JX.cloud.explain(e);
-        progress('识读失败：' + msg, 100, true);
+        progress('识读失败：' + JX.cloud.explain(e), 100, true);
+      });
+  }
+
+  /* 第二遍：逐段复核 → 差异只标红不改值 → 写回当前批次
+     · 逐格不一致：值保留第一遍，格子标浅红，等你拍板（改一格就转浅蓝）
+     · 只有复核读到的整场：补进表格（标「第一遍漏读」），不补就永远看不见 */
+  function verifyPass(doc) {
+    return JX.cloud.recheck(function (text) { progress(text, 0); })
+      .then(function (out) {
+        var diffs = (out && out.diffs) || [];
+        var b = state.doc && state.doc.batchId;
+        var cells = diffs.filter(function (x) { return !x.all; });
+        var extras = diffs.filter(function (x) { return x.all && x.row; });
+        var added = 0;
+
+        if (b && extras.length) {
+          var add = buildDocFrom({ date: state.doc.date, rows: extras.map(function (x) { return x.row; }) });
+          var have = {};
+          (state.doc.rows || []).forEach(function (r) { have[String(r.no)] = 1; });
+          var fresh = add.rows.filter(function (r) { return !have[String(r.no)]; });
+          if (fresh.length) {
+            var nd0 = S.saveRows(state.doc.date,
+              (state.doc.rows || []).concat(S.snapshotRows({ rows: fresh })), b);
+            if (nd0) state.doc = nd0;
+            added = fresh.length;
+          }
+        }
+        if (b && diffs.length) {
+          var nd = S.patchVerify(state.doc.date, b, diffs);
+          if (nd) state.doc = nd;
+        }
+
+        state.recognizing = false;
+        if (!cells.length && !added) {
+          state.msg = '自动校准完成：' + out.slices + ' 段逐格比对，两遍完全一致（全部浅黄，等你复核）。';
+          state.msgCls = 'ok';
+        } else {
+          state.msg = '自动校准完成：' + out.slices + ' 段里两遍不一致 ' +
+            (cells.length ? cells.length + ' 格（已标浅红，值保留识读结果不覆盖，请你逐格拍板）' : '0 格') +
+            (added ? '；另有 ' + added + ' 场只有复核读到，已补进表格并标「第一遍漏读」' : '') + '。';
+          state.msgCls = 'warn';
+        }
+        render();
+        progress(state.msg, 100, state.msgCls === 'warn');
+        return state.msg;
+      })
+      .catch(function (e) {
+        state.recognizing = false;
+        var m = '识读结果已经出好了（可以照常复核、确认联动），只是自动校准没跑完：' + JX.cloud.explain(e);
+        state.msg = m;
+        state.msgCls = 'warn';
+        render();
+        progress(m, 100, true);
       });
   }
 
@@ -746,6 +926,9 @@
         home: (off && (off.home.short || off.home.name)) || r.home || '',
         away: (off && (off.away.short || off.away.name)) || r.away || '',
         picks: picksFrom(r),
+        /* 双读校准的差异跟着行走，否则一落批次就丢了 */
+        verify: r.verify || null,
+        reviewed: null,
         matched: !!off,
         nameMatched: !!off && !!r.home,
         official: off ? {
@@ -828,6 +1011,9 @@
 
   /* 测试/调试用：把「云模型识读结果」走一遍官方对位与值规范化（不依赖浏览器解码图片） */
   JX.shotBuildDoc = function (recog) { return buildDocFrom(recog); };
+
+  /* 测试/调试用：直接投喂一个「文件」（走完整的 识读 → 落批次 → 复核 两段式） */
+  JX.shotFeed = function (f) { return onFile(f); };
 
   /* 测试/调试用：强制重新从数据层读一遍（相当于刷新清单） */
   JX.shotReload = function () { state.loaded = false; state.doc = null; loadAll(); };
