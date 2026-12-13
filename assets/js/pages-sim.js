@@ -782,13 +782,13 @@
         : '昨日(' + yd + ')赛果尚未出齐，或尚未生成模拟复盘快照。赛后运行 review-sim.js 后自动展示。';
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">昨日(' + yd + ')暂无可复盘的模拟结果</div>' +
-        '<div class="rv-empty-s">' + why + '</div></div></div></div>';
+        '<div class="rv-empty-s">' + why + '</div></div></div></div>' + compareCard(doc);
     }
     if (!doc.paramDetails || !doc.paramDetails.length) {
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">昨日(' + yd + ')快照暂无逐注复盘明细</div>' +
         '<div class="rv-empty-s">请用新版 review-sim.js 重新生成 api/sim-review.json（含 paramDetails 逐注明细）。</div>' +
-        '</div></div></div>';
+        '</div></div></div>' + compareCard(doc);
     }
 
     /* 按当前参数筛选参数组：combo + k + 赔率区间。manual/mix3 不在复盘范围 → 提示。 */
@@ -802,7 +802,7 @@
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">「' + U.esc(comboLabel) + '」不参与昨日复盘</div>' +
         '<div class="rv-empty-s">昨日复盘联动今日预测页昨日赛果，仅覆盖 6 种固定搭配：胜平负 / 让球胜平负 / 总进球 / 胜平负+让球 / 胜平负+总进球 / 让球+总进球。请切换到上述模式之一。</div>' +
-        '</div></div></div>';
+        '</div></div></div>' + compareCard(doc);
     }
     var wantKey = rvParamKey(state.combo, state.k, lo, hi);
     var group = null;
@@ -828,7 +828,7 @@
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">该参数组合昨日无快照注集</div>' +
         '<div class="rv-empty-s">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' + rangeLabel(lo, hi) +
-        ' 在昨日快照中未生成；请切换参数（快照覆盖全 6 模式 × 2/3/4 关 × 7 赔率区间）。</div></div></div></div>';
+        ' 在昨日快照中未生成；请切换参数（快照覆盖全 6 模式 × 2/3/4 关 × 7 赔率区间）。</div></div></div></div>' + compareCard(doc);
     }
     var fbNote = fallback
       ? '<div class="rv-fallback">所选 ' + U.esc(rangeLabel(lo, hi)) + ' 昨日未生成对应快照，已展示最接近的 <b>' +
