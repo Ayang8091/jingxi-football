@@ -28,6 +28,35 @@
 
   var SDK_URL = 'https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js';
 
+  /* 唯一入口 = GitHub Pages；云端域名只做**隐藏的识读接口**。
+     原因：云 LLM 网关做精确 Origin 校验，只认应用自己的域名，
+     GitHub Pages 的 Origin 会被 403 拒掉；而服务端（无 Origin）调用放行。
+     所以非应用域名下统一走后端 /api/llm/*，页面地址对外只有一个。 */
+  var APP_HOST = 'jingxi-football-72579.app.workbuddy.host';
+  var PROXY = (function () {
+    var o = (global.JX_CLOUD_PROXY || '').replace(/\/+$/, '');
+    if (o) return o;
+    /* 本机调试：直接连本机的 node server.js（同源），不用绕到线上 */
+    var h = (global.location && global.location.hostname) || '';
+    if (h === '127.0.0.1' || h === 'localhost' || h === '0.0.0.0') return global.location.origin;
+    return 'https://' + APP_HOST;
+  })();
+  var OFF_APP = !(global.location && global.location.hostname === APP_HOST);
+
+  /* 后端在「分享链接」门禁之后：任何请求都要带 sharecode（cookie 会被 Safari
+     当第三方 cookie 拦掉，所以统一走 query 参数，实测无 cookie 也放行） */
+  var SHARE = (function () {
+    try {
+      var m = /[?&]sharecode=([A-Za-z0-9]+)/.exec((global.location && global.location.search) || '');
+      if (m) return m[1];
+    } catch (e) { }
+    return '24VCH5LUFC';
+  })();
+
+  function apiUrl(p) {
+    return PROXY + p + (p.indexOf('?') < 0 ? '?' : '&') + 'sharecode=' + encodeURIComponent(SHARE);
+  }
+
   var client = null, readyP = null;
   var models = null;
 
@@ -55,6 +84,15 @@
 
   function ready() {
     if (readyP) return readyP;
+    if (OFF_APP) {
+      /* GitHub Pages：只跟自家后端说话，不碰 SDK、不碰网关域的 Origin 校验 */
+      readyP = fetchJSON(apiUrl('/api/llm/models')).then(function (list) {
+        models = list || [];
+        if (!models.length) throw mk('model_empty', '后端没有返回可用模型');
+        return models;
+      });
+      return readyP;
+    }
     readyP = loadSDK().then(function (WB) {
       client = WB.createWorkBuddyCloud({
         endpoint: CFG.endpoint,
@@ -67,6 +105,99 @@
       return models;
     });
     return readyP;
+  }
+
+  function mk(code, msg) {
+    var e = new Error(msg || code);
+    e.code = code;
+    return e;
+  }
+
+  function codeOf(status, text) {
+    var code = '';
+    try {
+      var j = JSON.parse(text);
+      code = (j && j.error && j.error.code) || (j && typeof j.error === 'string' && j.error) || j.code || '';
+    } catch (e) { }
+    if (code) return String(code);
+    if (status === 429) return 'rate_limited';
+    if (status === 403) return 'origin_denied';
+    if (status === 413) return 'body_too_large';
+    if (status === 400 || status === 422) return 'request_invalid';
+    return 'proxy_' + (status || 'error');
+  }
+
+  function fetchJSON(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) { throw mk(codeOf(r.status, t), '接口返回 ' + r.status); });
+      }
+      return r.json();
+    }).then(function (j) {
+      if (Array.isArray(j)) return j;
+      if (j && Array.isArray(j.data)) return j.data;
+      if (j && j.error) throw mk(codeOf(200, JSON.stringify(j)), j.error.message || '接口报错');
+      return [];
+    });
+  }
+
+  /* 流式对话：应用域名走 SDK；其他域名走后端，SSE 自己拆 */
+  async function complete(body) {
+    if (!OFF_APP) return collect(client.llm.chat.completions.create(body));
+    var r = await fetch(apiUrl('/api/llm/chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) {
+      var t = '';
+      try { t = await r.text(); } catch (e) { }
+      throw mk(codeOf(r.status, t), '识读接口返回 ' + r.status);
+    }
+    var text = '';
+    /* 有可读流就边收边拆；老浏览器退化为一次性读全文 */
+    if (r.body && typeof r.body.getReader === 'function') {
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
+      while (true) {
+        var step = await rd.read();
+        if (step.done) break;
+        buf += dec.decode(step.value, { stream: true });
+        var cut = buf.lastIndexOf('\n');
+        if (cut < 0) continue;
+        text += eatSSE(buf.slice(0, cut));
+        buf = buf.slice(cut + 1);
+      }
+      text += eatSSE(buf);
+      return text;
+    }
+    text = await r.text();
+    var full = eatSSE(text);
+    if (full) return full;
+    /* 后端直接回了整包 JSON（非流式降级） */
+    var j = null;
+    try { j = JSON.parse(text); } catch (e) { }
+    if (j) {
+      var c = j.choices && j.choices[0];
+      if (c && c.message && c.message.content) return c.message.content;
+      if (c && c.delta && c.delta.content) return c.delta.content;
+    }
+    return '';
+  }
+
+  function eatSSE(chunk) {
+    var out = '';
+    String(chunk || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (line.indexOf('data:') !== 0) return;
+      var d = line.slice(5).trim();
+      if (!d || d === '[DONE]') return;
+      try {
+        var j = JSON.parse(d);
+        var c = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+        if (c) out += c;
+      } catch (e) { }
+    });
+    return out;
   }
 
   /* 选模型：优先声明支持图片的；没有就交回 auto 让网关自己路由 */
@@ -206,12 +337,12 @@
     /* 部分网关对视觉请求不接受 response_format：先带，被拒再摘掉重试 */
     if (!noRF) body.response_format = { type: 'json_object' };
     try {
-      var text = await collect(client.llm.chat.completions.create(body));
+      var text = await complete(body);
       var doc = parseJSON(text);
       if (!doc) throw new Error('模型返回不是合法 JSON');
       return doc;
     } catch (e) {
-      var code = (e && e.error && e.error.code) || '';
+      var code = (e && e.code) || (e && e.error && e.error.code) || '';
       /* 1) 参数被拒 → 摘掉 response_format 同模型重试 */
       if (!noRF && /request_|invalid/i.test(code)) {
         return callSlice(dataURL, idx, total, tried, true);
@@ -256,6 +387,12 @@
   function explain(e) {
     var code = (e && e.error && e.error.code) || (e && e.code) || '';
     var tag = code ? '[' + code + '] ' : '';
+    if (code === 'rate_limited') return tag + '识读接口调用太频繁（同一网络 10 分钟 40 次上限），等几分钟再试。';
+    if (code === 'proxy_upstream_error' || /^proxy_5/.test(code)) return tag + '识读后端连不上模型网关，稍后再试（通常是临时网络问题）。';
+    if (code === 'proxy_upstream_timeout' || code === 'upstream_timeout') return tag + '识读后端等模型超时，稍后再试；长图建议先裁剪成两半再传。';
+    if (code === 'body_too_large') return tag + '这张图太大了（单张上限 8MB），先压缩或裁剪再传。';
+    if (code === 'origin_denied') return tag + '当前域名不在识读接口的白名单里：只能用竞析的正式站点打开（GitHub Pages 或应用域名）。';
+    if (code === 'model_empty') return tag + '识读后端没有返回可用模型，检查云端模型是否被关闭。';
     if (/auth_/.test(code) || /origin/i.test(String(e && e.message))) {
       return tag + '当前域名不在云服务允许的来源里：识读只能在已发布的应用域名下使用（本地文件或 GitHub Pages 会被拒绝）。';
     }
@@ -272,6 +409,10 @@
     models: function () { return models || []; },
     recognize: recognize,
     explain: explain,
-    config: CFG
+    config: CFG,
+    proxy: PROXY,
+    viaProxy: function () { return OFF_APP; },
+    /* 测试/调试用：直接打通一次对话（不经过图片解码），用来验 SSE 链路 */
+    _complete: function (body) { return complete(body); }
   };
 })(window);
