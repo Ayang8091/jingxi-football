@@ -26,3 +26,4 @@ android/build/
 android/keystore/
 *.apk
 *.jks
+android/build-error.md

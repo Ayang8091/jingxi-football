@@ -41,16 +41,37 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<empty>}  ANDROID_HOME=${ANDROID_HOME:-<empty>}"
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "SDK=$SDK"
           ls "$SDK/build-tools" || true
           ls "$SDK/platforms" || true
+          which zip unzip keytool javac || true
 
       - name: 打 APK
-        env:
-          ANDROID_SDK: ${{ env.ANDROID_SDK_ROOT != '' && env.ANDROID_SDK_ROOT || env.ANDROID_HOME }}
-          JX_KS_PASS: jingxi2026
-        run: bash android/build.sh
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          export ANDROID_SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          bash android/build.sh 2>&1 | tee build.log
+
+      # 未登录读不到 Actions 日志，失败时把尾巴写回仓库，便于排查
+      - name: 失败时回写日志
+        if: steps.build.outcome == 'failure'
+        run: |
+          mkdir -p android
+          { echo "# APK 构建失败日志（最近一次）"; echo; echo '```'; tail -n 160 build.log; echo '```'; } > android/build-error.md
+          git config user.name "jingxi-ci"
+          git config user.email "ci@localhost"
+          git add -f android/build-error.md
+          git commit -m "ci: 记录 APK 构建失败日志 [skip ci]" || true
+          git push || true
+
+      - name: 失败则终止
+        if: steps.build.outcome == 'failure'
+        run: exit 1
 
       - name: 上传到 Release
+        if: steps.build.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
