@@ -70,6 +70,16 @@ jobs:
         if: steps.build.outcome == 'failure'
         run: exit 1
 
+      - name: 清掉旧包（Release 里只留最新一个）
+        if: steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view android-latest --json assets -q '.assets[].name' 2>/dev/null \
+            | while read -r n; do
+                [ -n "$n" ] && gh release delete-asset android-latest "$n" -y || true
+              done
+
       - name: 上传到 Release
         if: steps.build.outcome == 'success'
         uses: softprops/action-gh-release@v2
