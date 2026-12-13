@@ -62,10 +62,16 @@
         reject(new Error('timeout'));
       }, ms);
       origFetch(u, { cache: 'no-store', credentials: 'omit' }).then(function (r) {
-        return r.text().then(function (txt) {
+        /* 兼容只实现 json() 的极简 Response（测试桩、老浏览器） */
+        var read = (typeof r.text === 'function')
+          ? r.text()
+          : (typeof r.json === 'function'
+            ? r.json().then(function (j) { return JSON.stringify(j); })
+            : Promise.reject(new Error('bad response')));
+        return read.then(function (txt) {
           if (done) return;
           done = true; clearTimeout(t);
-          if (!r.ok) return reject(new Error('http ' + r.status));
+          if (!r.ok) return reject(new Error('http ' + (r.status || 0)));
           resolve(txt);
         });
       }).catch(function (e) {
