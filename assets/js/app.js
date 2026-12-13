@@ -638,9 +638,11 @@
           var its = recs.filter(function (p) { return p.play === play; });
           if (its.length) groups.push({ play: play, items: its });
         });
-        var lam = (m.lam && m.lam.length === 2) ? m.lam :
-          (function () { var r = global.JX.model(m); return r ? r.lam : [0, 0]; })();
-        return { m: m, groups: groups, lam: lam, h: IN + META_H + 8 + TEAM_H + 10 + groups.length * REC_H + 14 };
+        /* 复盘数据（官方开奖）没有模型 λ，跳过模型调用，改用赛果行代替 */
+        var lam = null;
+        if (m.lam && m.lam.length === 2) lam = m.lam;
+        else if (!m._real) { var r = global.JX.model(m); lam = r ? r.lam : [0, 0]; }
+        return { m: m, groups: groups, lam: lam, real: !!m._real, h: IN + META_H + 8 + TEAM_H + 10 + groups.length * REC_H + 14 };
       });
 
       var nRec = items.reduce(function (s, it) {
@@ -648,11 +650,12 @@
       }, 0);
       var leagues = uniq(list.map(function (m) { return m.league; }));
       var isLive = global.JX.DS && global.JX.DS.state().mode === 'live';
+      var isRealMode = list.some(function (m) { return m._real; });
       var kpis = [
-        { l: '可分析赛事', v: list.length + ' 场' },
+        { l: isRealMode ? '复盘赛事' : '可分析赛事', v: list.length + ' 场' },
         { l: '覆盖联赛', v: leagues.length + ' 个' },
-        { l: '推荐方向', v: nRec + ' 条' },
-        { l: '数据模式', v: isLive ? '官方实时' : '演示快照' }
+        { l: isRealMode ? '判定推荐' : '推荐方向', v: nRec + ' 条' },
+        { l: '数据模式', v: isRealMode ? '官方开奖复盘' : (isLive ? '官方实时' : '演示快照') }
       ];
 
       var KPI_W = (CARD_W - GAP * 3) / 4, KPI_H = 92;
@@ -688,9 +691,9 @@
       grad.addColorStop(0, EXC.brand); grad.addColorStop(1, EXC.brand2);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, HEAD_H);
       ink('rgba(255,255,255,.55)'); sf(15, 500);
-      ctx.fillText('竞析 JINGXI · 今日预测', PAD, 44);
+      ctx.fillText(isRealMode ? '竞析 JINGXI · 昨日复盘' : '竞析 JINGXI · 今日预测', PAD, 44);
       ink('#ffffff'); sf(38, 700);
-      var headTitle = fit(ctx, '今日赛事推荐一览', W - PAD * 2 - 220);
+      var headTitle = fit(ctx, isRealMode ? '昨日赛事复盘一览' : '今日赛事推荐一览', W - PAD * 2 - 220);
       var headTitleW = ctx.measureText(headTitle).width;
       ctx.fillText(headTitle, PAD, 96);
       /* 标题后标注数据来源（跟随端口切换），预留右侧推荐条空间 */
@@ -738,17 +741,26 @@
         ink('#ffffff');
         ctx.fillText(fit(ctx, m.no, noW2 - 8), nx + 10, ny + 2);
         sf(13, 400); ink(EXC.ink2);
-        ctx.fillText(fit(ctx, m.league + ' · ' + m.kickoff, mainW - noW2 - 16), nx + noW2 + 14, ny + 2);
+        var metaTxt = m.league + (m.kickoff ? ' · ' + m.kickoff : '');
+        ctx.fillText(fit(ctx, metaTxt, mainW - noW2 - 16), nx + noW2 + 14, ny + 2);
         sf(13.5, 400); ink(EXC.accent);
-        var stTxt = stars5(m.conf);
+        var stTxt = (it.real && !m.conf) ? '官方开奖' : stars5(m.conf);
         ctx.fillText(stTxt, PAD + CARD_W - IN - ctx.measureText(stTxt).width, ny + 2);
 
         /* 第二行：对阵（大字），右侧 λ */
         sf(20, 700); ink(EXC.ink);
         ctx.fillText(fit(ctx, teamsTxt, mainW), PAD + IN, y + IN + META_H + 8 + 24);
         sf(12.5, 400); ink(EXC.ink3);
-        var lamTxt = 'λ ' + it.lam[0].toFixed(2) + ' / ' + it.lam[1].toFixed(2) + ' · 期望进球 ' + (it.lam[0] + it.lam[1]).toFixed(2);
-        ctx.fillText(fit(ctx, lamTxt, RIGHT_W), PAD + CARD_W - IN - f(12.5, 400).measureText(fit(ctx, lamTxt, RIGHT_W)).width, y + IN + META_H + 8 + 22);
+        var rightTxt;
+        if (it.lam) {
+          rightTxt = 'λ ' + it.lam[0].toFixed(2) + ' / ' + it.lam[1].toFixed(2) + ' · 期望进球 ' + (it.lam[0] + it.lam[1]).toFixed(2);
+        } else if (it.real) {
+          var HADMAP = { H: '胜', D: '平', A: '负' };
+          rightTxt = '赛果 ' + (HADMAP[m.had] || m.had || '—') +
+            (m.crs ? ' ' + m.crs : '') +
+            (m.hafu ? ' · 半全场 ' + String(m.hafu).split(':').map(function (x) { return HADMAP[x] || x; }).join('/') : '');
+        } else { rightTxt = ''; }
+        if (rightTxt) ctx.fillText(fit(ctx, rightTxt, RIGHT_W), PAD + CARD_W - IN - f(12.5, 400).measureText(fit(ctx, rightTxt, RIGHT_W)).width, y + IN + META_H + 8 + 22);
 
         /* 推荐明细行 */
         var ly = y + IN + META_H + 8 + TEAM_H + 10;
@@ -765,7 +777,8 @@
           g.items.forEach(function (p, ii) {
             if (x >= maxX - 30) return;
             sf(14.5, 600); ink(EXC.ink);
-            var selS = fit(ctx, p.sel, maxX - x - 90);
+            var hitMark = (p.hit === true) ? ' ✓' : (p.hit === false ? ' ✗' : '');
+            var selS = fit(ctx, p.sel + hitMark, maxX - x - 90);
             ctx.fillText(selS, x, ly + 18);
             x += ctx.measureText(selS).width + 4;
             if (p.sp && x < maxX - 60) {
@@ -799,7 +812,10 @@
       /* ---------- 页脚 ---------- */
       var ds = (global.JX.DS && global.JX.DS.state) ? global.JX.DS.state() : {};
       ink(EXC.ink3); sf(12.5, 400);
-      ctx.fillText('数据：' + srcName() + ' · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—'), PAD, y + 24);
+      var srcLine = isRealMode
+        ? '数据：' + srcName() + ' 官方开奖结果 · 复盘批次 ' + realAcc.businessDate + ' · 命中 ' + realAcc.hit + '/' + realAcc.total
+        : '数据：' + srcName() + ' · 数据时间 ' + (ds.remoteUpdate || ds.updatedAt || '—') + ' · 模式 ' + (ds.mode || '—');
+      ctx.fillText(srcLine, PAD, y + 24);
       ctx.fillText('概率为模型/市场口径的长期参考，不构成任何盈利承诺；EV 为正仅代表模型概率高于市场定价。请理性购彩，量力而行。', PAD, y + 48);
 
       return cv.toDataURL('image/png');
@@ -834,8 +850,32 @@
       });
     }
 
+    /* 导出数据源 = 页面当前实际展示的数据。
+       昨日视图展示的是 accuracy.json 的复盘场次，而 filtered() 取的是官方实时 dayList
+       （官方接口不提供历史场次 → 空数组 → 误报“暂无赛事”），这里按视图切换数据源。 */
+    function exportSource() {
+      if (state.day === 'yesterday' && realAcc && realAcc.total &&
+        realAcc.businessDate === YESTERDAY && realAcc.matches && realAcc.matches.length) {
+        return realAcc.matches
+          .filter(function (m) { return state.league === '全部' || m.league === state.league; })
+          .map(function (m) {
+            return {
+              _real: true,
+              no: m.matchNum || '', league: m.league || '', kickoff: '',
+              home: { name: m.home, short: m.home },
+              away: { name: m.away, short: m.away },
+              conf: 0, lam: null,
+              recs: (m.recs || []).filter(function (p) { return state.play === '全部' || p.play === state.play; }),
+              had: m.had, hhad: m.hhad, ttg: m.ttg, crs: m.crs, hafu: m.hafu
+            };
+          })
+          .filter(function (m) { return m.recs.length > 0; });
+      }
+      return filtered();
+    }
+
     function exportHomePNG() {
-      var list = filtered();
+      var list = exportSource();
       if (!list.length) { window.alert('当前筛选条件下暂无赛事，无法导出。'); return; }
       try {
         showHomeExportModal(drawHomePNG(list));
