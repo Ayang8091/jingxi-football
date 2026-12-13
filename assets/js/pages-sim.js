@@ -41,6 +41,9 @@
 
   /* 昨日复盘数据（api/sim-review.json）：异步加载，渲染时严格按北京时间昨日门禁校验 */
   var simReview = null;
+  /* 策略对照历史（api/sim-compare-history.json）：按「模式|关数|赔率档」逐日一行，
+     前端只累加当前这一档，绝不跨档混算。 */
+  var compareHist = null;
   function bjDate(d) {
     d = d || new Date();
     var bj = new Date(d.getTime() + 8 * 3600 * 1000);
@@ -730,15 +733,21 @@
       '<span class="tiny muted"> ' + U.esc(play) + ' · <b style="color:var(--accent)">' +
       U.esc(sels.join('、')) + '</b></span>' + mark + '</div>';
   }
-  /* 策略对照卡：同一批赛果下，旧口径（EV·复用不限）与新口径（概率·≤3）并排比较 */
-  function compareCard(doc) {
-    var c = doc && doc.compare;
-    if (!c || ((!c.base || !c.base.total) && (!c.next || !c.next.total))) {
-      /* 旧快照（策略上线前生成）没有两套注集，给一句说明而不是整块消失 */
-      return '<div class="card mt16"><div class="card-h"><h2>策略对照</h2>' +
-        '<span class="hint">同一批赛果、两套选注口径并排判定</span></div>' +
-        '<div class="card-b"><p class="tiny muted mb0">该日快照生成于「概率优先 + 单腿复用上限」上线之前，未记录对照注集。' +
-        '从 2026-12-13 起的快照会同时保存旧/新两套注集，次日复盘即可看到并排对比。</p></div></div>';
+  /* 策略对照卡：同一档、同一批赛果，两套选注规则并排（旧：EV·复用不限 ／ 新：概率·单腿≤3）。
+     只比「当前这一栏」的 15 注 vs 15 注；累计也只累加同一档，
+     不再把 168 档（2 串 1 与 4 串 1、3~5 与 50+）加总成一个假命中率。 */
+  function compareCard(doc, group) {
+    var head = '<div class="card-h"><h2>策略对照</h2>' +
+      '<span class="hint">同一档、同一批赛果 · 旧＝EV 降序·复用不限 ／ 新＝命中概率·单腿≤3</span></div>';
+    var c = group && group.compare;
+    if (!c || (!c.base.total && !c.next.total)) {
+      return '<div class="card mt16">' + head + '<div class="card-b"><p class="tiny muted mb0">' +
+        (group
+          ? '「' + U.esc(group.comboLabel || '') + ' · ' + group.k + ' 串 1 · ' + U.esc(rangeLabel(group.lo, group.hi)) +
+            '」这一档昨日没有记录对照注集：可能是该档快照生成于策略对照上线之前，或当日这一档没有凑出组合。' +
+            '从 2026-12-13 起的快照才开始记录，次日复盘即可看到。'
+          : '先在上面选一个昨日有快照的模式 / 关数 / 赔率区间，这里才会显示该档的对照。') +
+        '</p></div></div>';
     }
     function pct(b) { return b.rate === null || b.rate === undefined ? '—' : (b.rate * 100).toFixed(1) + '%'; }
     function row(label, base, next, isDiff) {
@@ -747,35 +756,67 @@
       var n2 = isDiff ? (next >= 0 ? '+' : '') + next : next;
       return '<tr' + cls + '><td>' + U.esc(label) + '</td><td class="num">' + b2 + '</td><td class="num">' + n2 + '</td></tr>';
     }
-    var d = c.diff || {};
+    function net(b) { return Math.round(((b.ret || 0) - b.total) * 100) / 100; }
+    var diff = { notes: c.next.total - c.base.total, hit: c.next.hit - c.base.hit };
+
     var mainRows =
       row('注数', c.base.total, c.next.total) +
       row('命中注数', c.base.hit, c.next.hit) +
-      row('注命中率', pct(c.base), pct(c.next)) +
-      row('返奖/投注', (c.base.ret || 0) + ' / ' + c.base.total, (c.next.ret || 0) + ' / ' + c.next.total) +
-      row('差异', (d.notes >= 0 ? '+' : '') + d.notes, (d.hit >= 0 ? '+' : '') + d.hit + ' 注', true);
-    var h = doc.compareHistory;
-    var histBlock = '';
-    if (h && h.sum && (h.sum.base.total || h.sum.next.total)) {
-      var s7 = h.sum;
-      histBlock =
-        '<div class="card-b" style="border-top:1px solid var(--line)">' +
-        '<div class="tiny" style="font-weight:800;margin-bottom:6px">近 ' + h.days + ' 日累计</div>' +
+      row('整注命中率', pct(c.base), pct(c.next)) +
+      row('返奖 / 投注', (c.base.ret || 0) + ' / ' + c.base.total, (c.next.ret || 0) + ' / ' + c.next.total) +
+      row('盈亏', (net(c.base) >= 0 ? '+' : '') + net(c.base), (net(c.next) >= 0 ? '+' : '') + net(c.next)) +
+      row('差异', (diff.notes >= 0 ? '+' : '') + diff.notes, (diff.hit >= 0 ? '+' : '') + diff.hit + ' 注', true);
+
+    /* 累计：只累加同一档（模式|关数|赔率区间） */
+    var key = [group.combo, group.k, group.lo, group.hi].join('|');
+    var rows = (compareHist && Array.isArray(compareHist.rows) ? compareHist.rows : []).filter(function (r) {
+      return r && [r.combo, r.k, r.lo, r.hi].join('|') === key;
+    });
+    function dayNum(str) { return Math.round(new Date(String(str) + 'T00:00:00Z').getTime() / 86400000); }
+    function sumWin(n) {
+      var t = dayNum(doc.businessDate), s = { base: { hit: 0, total: 0, ret: 0 }, next: { hit: 0, total: 0, ret: 0 }, days: 0 };
+      rows.forEach(function (r) {
+        var d2 = dayNum(r.date);
+        if (!(d2 <= t) || d2 <= t - n) return;
+        s.days++;
+        ['base', 'next'].forEach(function (side) {
+          s[side].hit += (r[side] && r[side].hit) || 0;
+          s[side].total += (r[side] && r[side].total) || 0;
+          s[side].ret += (r[side] && r[side].ret) || 0;
+        });
+      });
+      ['base', 'next'].forEach(function (side) { s[side].rate = s[side].total ? s[side].hit / s[side].total : null; });
+      return s;
+    }
+    var s7 = sumWin(7), s30 = sumWin(30);
+    function accBlock(title, s, hint) {
+      if (!s || !s.base.total) return '';
+      return '<div class="card-b" style="border-top:1px solid var(--line)">' +
+        '<div class="tiny" style="font-weight:800;margin-bottom:6px">' + U.esc(title) +
+        '<span class="muted" style="font-weight:400"> · ' + s.days + ' 个交易日 · 同一档</span></div>' +
         '<table class="tbl tbl-dense cmp-tbl"><tbody>' +
-        '<tr><td>注数</td><td class="num">' + s7.base.total + '</td><td class="num">' + s7.next.total + '</td></tr>' +
-        '<tr><td>命中注数</td><td class="num">' + s7.base.hit + '</td><td class="num">' + s7.next.hit + '</td></tr>' +
-        '<tr><td>注命中率</td><td class="num">' + pct(s7.base) + '</td><td class="num">' + (s7.next.rate === null ? '—' : (s7.next.rate * 100).toFixed(1) + '%') + '</td></tr>' +
-        '<tr><td>返奖/投注</td><td class="num">' + (s7.base.ret || 0) + ' / ' + s7.base.total + '</td><td class="num">' + (s7.next.ret || 0) + ' / ' + s7.next.total + '</td></tr>' +
-        '</tbody></table>' +
-        '<p class="tiny muted mb0" style="margin-top:6px">注数不同源于单腿复用上限：<=3 次时同一场次不再重复出现在多注里，用更少的注覆盖同样多的场次。样本小时差异可能是噪声，请以趋势为准。</p>' +
+        '<tr><td>注数</td><td class="num">' + s.base.total + '</td><td class="num">' + s.next.total + '</td></tr>' +
+        '<tr><td>命中注数</td><td class="num">' + s.base.hit + '</td><td class="num">' + s.next.hit + '</td></tr>' +
+        '<tr><td>整注命中率</td><td class="num">' + pct(s.base) + '</td><td class="num">' + pct(s.next) + '</td></tr>' +
+        '<tr><td>返奖 / 投注</td><td class="num">' + (Math.round(s.base.ret * 100) / 100) + ' / ' + s.base.total +
+        '</td><td class="num">' + (Math.round(s.next.ret * 100) / 100) + ' / ' + s.next.total + '</td></tr>' +
+        '</tbody></table>' + (hint ? '<p class="tiny muted mb0" style="margin-top:6px">' + U.esc(hint) + '</p>' : '') +
         '</div>';
     }
-    return '<div class="card mt16"><div class="card-h"><h2>策略对照 · ' + U.esc(doc.businessDate || '') + '</h2>' +
-      '<span class="hint">同一批赛果、同一批场次，两套选注口径并排判定</span></div>' +
+
+    return '<div class="card mt16">' + head +
       '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense cmp-tbl">' +
-      '<thead><tr><th>指标</th><th class="num">旧口径<br><span class="tiny muted">EV 降序 · 复用不限</span></th>' +
-      '<th class="num">新口径<br><span class="tiny muted">概率降序 · 单腿 ≤3</span></th></tr></thead>' +
-      '<tbody>' + mainRows + '</tbody></table></div></div>' + histBlock + '</div>';
+      '<thead><tr><th>指标<br><span class="tiny muted">' + U.esc(group.comboLabel || '') + ' · ' + group.k + ' 串 1 · ' +
+      U.esc(rangeLabel(group.lo, group.hi)) + '</span></th><th class="num">旧口径<br><span class="tiny muted">EV 降序 · 复用不限</span></th>' +
+      '<th class="num">新口径<br><span class="tiny muted">概率降序 · 单腿≤3</span></th></tr></thead>' +
+      '<tbody>' + mainRows + '</tbody></table></div></div>' +
+      accBlock('近 7 日累计（同一档）', s7, s7.base.total < 20 ? '样本仅 ' + s7.base.total + ' 注，波动极大，别急着下结论。' : '') +
+      (s30.days > s7.days ? accBlock('近 30 日累计（同一档）', s30,
+        s30.base.total < 60 ? '建议累积到 60 注以上（约 4 周）再判断哪种规则更稳。' : '') : '') +
+      '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
+      '两套注集用的是同一批场次、同一份赛果，唯一差别是选注规则：旧规则按 EV 降序且不限复用（同一个胆会在十几注里重复出现，一错全废）；' +
+      '新规则按命中概率降序且单腿最多复用 3 次。注数不同是因为复用上限让同一场次不再重复占用名额。' +
+      '这个卡不给「最理想结果」，只回答一个问题：<b>在你自己这批赛果上，哪套规则更划算</b>。</p></div></div>';
   }
 
   function reviewCard() {
@@ -791,13 +832,13 @@
         : '昨日(' + yd + ')赛果尚未出齐，或尚未生成模拟复盘快照。赛后运行 review-sim.js 后自动展示。';
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">昨日(' + yd + ')暂无可复盘的模拟结果</div>' +
-        '<div class="rv-empty-s">' + why + '</div></div></div></div>' + compareCard(doc);
+        '<div class="rv-empty-s">' + why + '</div></div></div></div>' + compareCard(doc, group);
     }
     if (!doc.paramDetails || !doc.paramDetails.length) {
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">昨日(' + yd + ')快照暂无逐注复盘明细</div>' +
         '<div class="rv-empty-s">请用新版 review-sim.js 重新生成 api/sim-review.json（含 paramDetails 逐注明细）。</div>' +
-        '</div></div></div>' + compareCard(doc);
+        '</div></div></div>' + compareCard(doc, group);
     }
 
     /* 按当前参数筛选参数组：combo + k + 赔率区间。manual/mix3 不在复盘范围 → 提示。 */
@@ -811,7 +852,7 @@
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">「' + U.esc(comboLabel) + '」不参与昨日复盘</div>' +
         '<div class="rv-empty-s">昨日复盘联动今日预测页昨日赛果，仅覆盖 6 种固定搭配：胜平负 / 让球胜平负 / 总进球 / 胜平负+让球 / 胜平负+总进球 / 让球+总进球。请切换到上述模式之一。</div>' +
-        '</div></div></div>' + compareCard(doc);
+        '</div></div></div>' + compareCard(doc, group);
     }
     var wantKey = rvParamKey(state.combo, state.k, state.sortBy, state.maxReuse, lo, hi);
     var group = null;
@@ -851,7 +892,7 @@
       return title + '<div class="card-b center"><div class="rv-empty">' +
         '<div class="rv-empty-t">该参数组合昨日无快照注集</div>' +
         '<div class="rv-empty-s">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' + rangeLabel(lo, hi) +
-        ' 在昨日快照中未生成。快照收录 模式 × 2/3/4 关 × 排序依据 × 复用上限 × 8 赔率区间，请切到有快照的档位。</div>' + altBtn + '</div></div></div>' + compareCard(doc);
+        ' 在昨日快照中未生成。快照收录 模式 × 2/3/4 关 × 排序依据 × 复用上限 × 8 赔率区间，请切到有快照的档位。</div>' + altBtn + '</div></div></div>' + compareCard(doc, group);
     }
     var fbNote = eqNote;
 
@@ -868,7 +909,7 @@
         '：在这个赔率区间内没有凑得出来的组合（赛场次或赔率分布不够），不是快照漏存。</div>' +
         (anyAlt ? '<button class="btn-brand" data-srange="' + anyAlt.lo + '-' + anyAlt.hi + '" style="margin-top:12px">换到「' +
           rangeLabel(anyAlt.lo, anyAlt.hi) + '」看看</button>' : '') +
-        '</div></div></div>' + compareCard(doc);
+        '</div></div></div>' + compareCard(doc, group);
     }
 
     /* 缓存当前注集，供导出按钮使用 */
@@ -944,7 +985,7 @@
       '本表就是该玩法赛前在「今日」栏目给你看的那 <b>' + group.combos.length + ' 注</b>（显示多少就快照多少），统计分母与表格行数完全一致：命中 ' + group.hit + ' 注 / 判定 ' + group.total + ' 注。绿色底为命中注，按快照生成时的选注口径排序。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定（不事后重算）；' +
       '整注「对」= 所有腿全中。只显示当前这一种玩法的这一栏，导出图片也只出这一栏。</p></div></div>';
 
-    return title + fbNote + hero + table + '</div></div>' + compareCard(doc);
+    return title + fbNote + hero + table + '</div></div>' + compareCard(doc, group);
   }
 
   function mathCard() {
@@ -1432,11 +1473,21 @@
     simReview = doc || null;
     if (state.day === 'review') renderSim();
   };
+  /* 策略对照历史：单独取（30 天 × 每档一行），只用于「近 7/30 日累计」 */
+  JX.setCompareHistory = function (doc) {
+    compareHist = doc || null;
+    if (state.day === 'review') renderSim();
+  };
   if (typeof fetch === 'function') {
     fetch('api/sim-review.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (doc) {
       if (doc && doc.businessDate) { simReview = doc; if (state.day === 'review') renderSim(); }
     }).catch(function () { /* 无复盘数据：昨日复盘保持空态 */ });
+    fetch('api/sim-compare-history.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (doc) {
+      if (doc && Array.isArray(doc.rows)) { compareHist = doc; if (state.day === 'review') renderSim(); }
+    }).catch(function () { /* 无对照历史：累计块不显示 */ });
   }
 })(window);

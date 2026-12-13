@@ -2,7 +2,7 @@
  "_note": "串关模拟赛后复盘：赛前快照注集（= 页面展示的前 15 注，显示多少就快照多少）vs 今日预测页「昨日」已判定命中（api/accuracy.json），腿任一命中即中、整注全中才中；逐注明细 paramDetails 供前端按参数过滤展示。",
  "businessDate": "2026-12-12",
  "accuracyDate": "2026-12-12",
- "computedAt": "2026-12-13T07:13:32.175Z",
+ "computedAt": "2026-12-13T08:07:46.938Z",
  "snapshottedAt": "2026-12-12T04:23:22.137Z",
  "resultFetchedAt": "2026-12-13T03:19:56.477Z",
  "snapshotParamSets": 147,
@@ -55538,48 +55538,7 @@
   }
  },
  "compareHistory": {
-  "days": 2,
-  "rows": [
-   {
-    "date": "2026-12-12",
-    "base": {
-     "hit": 0,
-     "total": 0,
-     "ret": 0
-    },
-    "next": {
-     "hit": 0,
-     "total": 0,
-     "ret": 0
-    }
-   },
-   {
-    "date": "2099-01-01",
-    "base": {
-     "hit": 0,
-     "total": 0,
-     "ret": 0
-    },
-    "next": {
-     "hit": 0,
-     "total": 0,
-     "ret": 0
-    }
-   }
-  ],
-  "sum": {
-   "base": {
-    "hit": 0,
-    "total": 0,
-    "ret": 0,
-    "rate": null
-   },
-   "next": {
-    "hit": 0,
-    "total": 0,
-    "ret": 0,
-    "rate": null
-   }
-  }
+  "days": 30,
+  "rows": []
  }
 }

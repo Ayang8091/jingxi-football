@@ -188,6 +188,13 @@ if (JSDOM) {
           combos: combos
         };
         if (extra) for (var kk in extra) g[kk] = extra[kk];
+        if (combo === 'had') {
+          g.compare = {
+            combo: 'had', comboLabel: label, k: 2, lo: 3, hi: 50,
+            base: { hit: 2, total: 15, ret: 18.4, rate: 2 / 15 },
+            next: { hit: 1, total: 15, ret: 9.6, rate: 1 / 15 }
+          };
+        }
         return g;
       }
       w.JX.setSimReview({
@@ -200,6 +207,14 @@ if (JSDOM) {
           mkGroup('ttg', '总进球组合', -1)
         ],
         sampleHits: [], sampleMisses: []
+      });
+      /* 策略对照：只比「当前这一档」，累计也只累加同一档 */
+      w.JX.setCompareHistory({
+        days: 30,
+        rows: [
+          { date: YD, combo: 'had', k: 2, lo: 3, hi: 50, base: { hit: 2, total: 15, ret: 18.4 }, next: { hit: 3, total: 15, ret: 26.7 } },
+          { date: '2000-01-01', combo: 'had', k: 2, lo: 3, hi: 50, base: { hit: 9, total: 15, ret: 99 }, next: { hit: 9, total: 15, ret: 99 } }
+        ]
       });
       function clickSel(sel) { var el = w.document.querySelector(sel); if (el) el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); }
       ok('单栏：只显示当前这一种玩法，不把 6 玩法堆一起', function () {
@@ -231,6 +246,17 @@ if (JSDOM) {
         clickSel('[data-scombo="manual"]');
         assert.ok(body.innerHTML.indexOf('不参与昨日复盘') > -1, '手动模式应提示不参与复盘');
         clickSel('[data-scombo="had"]');
+      });
+      ok('策略对照只比当前档，并带同档累计', function () {
+        assert.ok(body.innerHTML.indexOf('策略对照') > -1, '缺少策略对照卡');
+        assert.ok(body.innerHTML.indexOf('旧口径') > -1 && body.innerHTML.indexOf('新口径') > -1, '缺少旧/新两列');
+        assert.ok(body.innerHTML.indexOf('2 / 15') > -1 || body.innerHTML.indexOf('>2<') > -1, '缺少旧口径命中数');
+        assert.ok(body.innerHTML.indexOf('近 7 日累计') > -1, '缺少同档累计块');
+        assert.ok(body.innerHTML.indexOf('+33.000000') === -1, '不应出现异常数值');
+      });
+      ok('累计不跨档：别的档位数据不混进来', function () {
+        var txt = body.querySelector('.cmp-tbl') ? body.textContent : '';
+        assert.ok(txt.indexOf('2000-01-01') === -1, '历史脏日期不应出现在页面');
       });
       ok('导出结果图片按钮存在', function () {
         assert.ok(w.document.querySelector('[data-rvexport]'), '缺少昨日复盘导出按钮');

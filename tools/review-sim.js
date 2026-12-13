@@ -123,7 +123,7 @@ function main() {
     next: { hit: 0, total: 0, ret: 0 },
     paramStats: []
   };
-  var paramStats = [], paramDetails = [];
+  var paramStats = [], paramDetails = [], perKey = [];
   var sampleHits = [], sampleMisses = [];
 
   /* 复盘覆盖 6 种固定搭配 + 玩法混合（mix3）；手动混合取决于当日人工勾选，快照里没有注集 */
@@ -151,6 +151,9 @@ function main() {
         });
       });
       cmp.paramStats.push(cbs);
+      /* 逐档对照：前端只展示「当前这一档」的旧/新并排，不再把 168 档加总 */
+      pd.compare = cbs;
+      perKey.push(cbs);
     }
 
     (p.combos || []).slice(0, SHOW_N).forEach(function (c) {
@@ -180,6 +183,8 @@ function main() {
     cmp[side].net = Math.round((cmp[side].ret - cmp[side].total) * 100) / 100;
     cmp[side].label = side === 'base' ? '旧口径：EV 降序 · 单腿复用不限' : '新口径：命中概率降序 · 单腿复用 ≤3';
   });
+  /* 说明：cmp 只是全站汇总，仅用于命令行日志；站点上展示的是「当前这一档」的 pd.compare，
+     绝不把 168 档加总后当成一个命中率（那样混了 2 串 1 与 4 串 1，没有可比性）。 */
   cmp.diff = {
     notes: cmp.next.total - cmp.base.total,
     hit: cmp.next.hit - cmp.base.hit,
@@ -194,33 +199,36 @@ function main() {
     });
   });
 
-  /* 近 7 日累计：把当日对照结果并入历史文件，前端直接读累计，不必逐日回算 */
+  /* 策略对照历史：按「模式|关数|赔率档」逐日存一行，前端只取当前这一档累加。
+     旧格式（按日期聚合、混了所有档）无法拆回去，直接丢弃；顺带清掉 2099 之类的脏日期。 */
   var HISTORY = path.join(ROOT, 'api', 'sim-compare-history.json');
-  var hist = {};
-  try { hist = JSON.parse(fs.readFileSync(HISTORY, 'utf8')) || {}; } catch (e) { hist = {}; }
-  if (hist.rows) hist = hist.rows;
-  hist[date] = {
-    base: { hit: cmp.base.hit, total: cmp.base.total, ret: cmp.base.ret },
-    next: { hit: cmp.next.hit, total: cmp.next.total, ret: cmp.next.ret }
-  };
-  var keys = Object.keys(hist).sort().slice(-14);
-  var pruned = {};
-  keys.forEach(function (k) { pruned[k] = hist[k]; });
-  fs.writeFileSync(HISTORY, JSON.stringify({ _note: '串关策略对照历史：每日旧/新选注口径的命中与返奖，供「近 7 日累计」对比。', rows: pruned }, null, 1));
-  var histRows = keys.slice(-7).map(function (k) {
-    return { date: k, base: pruned[k].base, next: pruned[k].next };
+  var HIST_DAYS = 30;
+  function dayNum(str) { return Math.round(new Date(str + 'T00:00:00Z').getTime() / 86400000); }
+  var histRows = [];
+  try {
+    var h = JSON.parse(fs.readFileSync(HISTORY, 'utf8')) || {};
+    if (Array.isArray(h.rows)) histRows = h.rows;
+  } catch (e) { histRows = []; }
+  var todayNum = dayNum(date);
+  histRows = histRows.filter(function (r) {
+    if (!r || !r.combo || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) return false;
+    var n = dayNum(r.date);
+    return n <= todayNum && n > todayNum - HIST_DAYS && r.date !== date;   // 今日的重新写
   });
-  var sum = { base: { hit: 0, total: 0, ret: 0 }, next: { hit: 0, total: 0, ret: 0 } };
-  histRows.forEach(function (r) {
-    sum.base.hit += r.base.hit; sum.base.total += r.base.total; sum.base.ret += r.base.ret;
-    sum.next.hit += r.next.hit; sum.next.total += r.next.total; sum.next.ret += r.next.ret;
+  perKey.forEach(function (c) {
+    histRows.push({
+      date: date, combo: c.combo, k: c.k, lo: c.lo, hi: c.hi,
+      base: { hit: c.base.hit, total: c.base.total, ret: Math.round(c.base.ret * 100) / 100 },
+      next: { hit: c.next.hit, total: c.next.total, ret: Math.round(c.next.ret * 100) / 100 }
+    });
   });
-  var hist7 = { days: histRows.length, rows: histRows };
-  ['base', 'next'].forEach(function (side) {
-    sum[side].rate = rate(sum[side]);
-    sum[side].ret = Math.round(sum[side].ret * 100) / 100;
-  });
-  hist7.sum = sum;
+  histRows.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  fs.writeFileSync(HISTORY, JSON.stringify({
+    _note: '串关策略对照历史：每行 = 某一天某一档（模式|关数|赔率）旧/新选注口径的命中与返奖，前端按当前档累加近 7/30 日，不跨档混算。',
+    days: HIST_DAYS,
+    generatedAt: new Date().toISOString(),
+    rows: histRows
+  }));
 
   Object.keys(byCombo).forEach(function (k) { byCombo[k].rate = rate(byCombo[k]); });
   Object.keys(byK).forEach(function (k) { byK[k].rate = rate(byK[k]); });
@@ -247,8 +255,10 @@ function main() {
     legPool: snap.legPool || {},
     sampleHits: sampleHits,
     sampleMisses: sampleMisses,
-    compare: cmp,
-    compareHistory: hist7
+    compare: cmp,                 // 仅日志用；前端不读，避免跨档混算
+    compareHistory: { days: HIST_DAYS, rows: perKey.map(function (c) {
+      return { date: date, combo: c.combo, k: c.k, lo: c.lo, hi: c.hi, base: c.base, next: c.next };
+    }) }
   };
   fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
   console.log('✓ 模拟复盘', date, ':', overall.hit + '/' + overall.total,
