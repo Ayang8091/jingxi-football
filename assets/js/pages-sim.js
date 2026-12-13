@@ -840,16 +840,44 @@
       lo: fbLo, hi: fbHi, yd: yd, rate: group.rate, hit: group.hit, total: group.total,
       fallback: fallback, note: fbNote };
 
-    /* 汇总条：当前筛选下的命中率 + 判定口径 */
+    /* 汇总条：当前筛选下的命中率 + 判定口径
+       三种口径必须分开显示，否则 12% 容易被误读成「单场命中率」：
+         · 整注命中率 = 全腿都中的注数 / 判定注数（串关的真实口径）
+         · 单腿（按场次去重）= 命中的场次 / 参与场次
+         · 单腿（按注展开）= 每注每条腿单独计一次，受复用次数影响 */
+    function legStatsOf(g) {
+      var seen = {}, mHit = 0, mJudged = 0, lHit = 0, lJudged = 0, nHit = 0, nJudged = 0;
+      (g.combos || []).forEach(function (c) {
+        var all = true, unknown = false;
+        (c.legs || []).forEach(function (leg, li) {
+          var h = c.legHits ? c.legHits[li] : null;
+          if (h === null || h === undefined) { unknown = true; return; }
+          all = all && h;
+          lJudged++; if (h) lHit++;
+          var key = String(leg[0]) + '|' + leg[2] + '|' + (leg[3] || []).join(',');
+          if (!seen[key]) { seen[key] = 1; mJudged++; if (h) mHit++; }
+        });
+        if (unknown) return;
+        nJudged++; if (all) nHit++;
+      });
+      return { noteHit: nHit, noteJudged: nJudged, legHit: lHit, legJudged: lJudged, matchHit: mHit, matchJudged: mJudged };
+    }
+    var LS = legStatsOf(group);
+    function pctOf(a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '—'; }
     var rate = group.rate;
     var rc = rate === null ? 'muted' : (rate >= 0.5 ? 'pos' : 'neg');
     var hero = '<div class="card-b"><div class="rv-hero">' +
       '<div class="rv-hero-main"><div class="rv-hero-l">' + U.esc(comboLabel) + ' · ' + state.k + ' 串 1 · ' + rangeLabel(fbLo, fbHi) + '</div>' +
       '<div class="rv-hero-v ' + rc + '">' + (rate === null ? '—' : U.pct(rate, 1)) + '</div>' +
-      '<div class="rv-hero-s">对 <b>' + group.hit + '</b> / 判定 <b>' + group.total + '</b> 注 · 快照 ' + group.count + ' 注' +
-      '（含 ' + (group.combos.length - group.total) + ' 注待定）</div></div>' +
+      '<div class="rv-hero-s"><b>整注全中</b> <b>' + group.hit + '</b> / 判定 <b>' + group.total + '</b> 注' +
+      '（' + state.k + ' 场必须全对才算 1 注命中）</div>' +
+      '<div class="rv-hero-s" style="margin-top:6px">单腿 · 本注集覆盖场次 <b>' + LS.matchHit + '/' + LS.matchJudged + ' = ' + pctOf(LS.matchHit, LS.matchJudged) + '</b>' +
+      '　单腿 · 按注展开 <b>' + LS.legHit + '/' + LS.legJudged + ' = ' + pctOf(LS.legHit, LS.legJudged) + '</b></div>' +
+      '<div class="rv-hero-s" style="margin-top:6px;opacity:.75">分母说明：判定 ' + group.total + ' 注 = 快照为该参数组存储的注数上限；' +
+      '该组原始候选 ' + group.count + ' 注（含 ' + (group.combos.length - group.total) + ' 注待定）</div></div>' +
       '<div class="rv-hero-note">逐条对照今日预测页「昨日」清单：每条腿的 ✓中/✗未中<b>直接取该清单已判定结果</b>，不做事后重算；' +
-      '整注所有腿全中才计「对」，任一腿无彩果则该注「待定」不计入。' +
+      '<b>整注所有腿全中才计「对」</b>，任一腿无彩果则该注「待定」不计入。' +
+      '上方大号百分比是<b>整注命中率</b>（组合级），不是单腿命中率的加权，也不是「每场对错的平均」。' +
       '<br>复盘时间 ' + U.esc((doc.computedAt || '').replace('T', ' ').slice(0, 19)) + '</div></div>';
 
     /* 逐注表格：与今日栏目同构，EV 降序（快照已按此排序） */
@@ -866,7 +894,7 @@
         '<td>' + badge + '</td></tr>';
     }).join('');
     var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
-      '<thead><tr><th>#</th><th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th><th>复盘</th></tr></thead>' +
+      '<thead><tr><th>#</th><th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th><th>整注复盘<br><span class="tiny muted">全腿中=对</span></th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
       '展示前 30 注（与该快照生成时的选注口径同序：概率优先 + 单腿复用上限）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
@@ -1162,8 +1190,8 @@
 
     var rateTxt = R.rate === null || R.rate === undefined ? '—' : fmtPct(R.rate);
     var kpis = [
-      { l: '复盘命中率', v: rateTxt },
-      { l: '对 / 判定', v: R.hit + ' / ' + R.total },
+      { l: '整注命中率', v: rateTxt },
+      { l: '整注对 / 判定', v: R.hit + ' / ' + R.total },
       { l: '快照注数', v: String(R.group.count) },
       { l: '有彩果场次', v: String(Object.keys(R.pool || {}).length) + ' 场' }
     ];
@@ -1188,7 +1216,7 @@
     ink('#ffffff'); sf(34, 700);
     ctx.fillText(fitTxt(ctx, R.comboLabel + ' · ' + R.k + ' 串 1 · ' + rangeLabel(R.lo, R.hi), W - PAD * 2), PAD, 92);
     ink(EX.accent); sf(24, 700);
-    ctx.fillText('昨日(' + R.yd + ') 命中率 ' + rateTxt, PAD, 132);
+    ctx.fillText('昨日(' + R.yd + ') 整注命中率 ' + rateTxt + '（' + state.k + ' 场全对才算 1 注命中）', PAD, 132);
     ink('rgba(255,255,255,.78)'); sf(14, 400);
     ctx.fillText('赛前模拟快照 vs 今日预测页「昨日」已判定赛果 · 每条腿 ✓中/✗未中 · 整注全中才计「对」', PAD, 160);
     ink('rgba(255,255,255,.6)'); sf(12, 400);
