@@ -22,7 +22,7 @@
      · 同一场比赛不可重复串联（竞彩规则）；
      · 组合赔率 = 各腿腿赔率相乘（腿赔率 = 同场同玩法的多个结果取最高 SP）；
        联合概率 = 各腿腿概率相乘（腿概率 = 同场同玩法各结果概率相加 · 独立性近似）；
-     · 赔率区间预设 3~50 倍与 50 倍以上，结果统一按 EV 降序排列；
+     · 赔率区间预设 3~50 倍与 50 倍以上；选注按命中概率降序，并限制单腿复用次数（默认 ≤3 次）以分散风险；
      · 某玩法暂无推荐时，可开启「模型首选补充」生成结构参考腿。
    ========================================================================== */
 (function (global) {
@@ -55,13 +55,15 @@
     oddsMin: 3,
     oddsMax: 50,
     inclModel: true,   // 无推荐时用模型首选腿补充
+    sortBy: 'p',       // 选注排序依据：p = 命中概率（默认） | ev = 期望值
+    maxReuse: 3,       // 单腿复用上限（同一场次最多出现在几注里；0 = 不限）
     manual: {}         // 手动混合组合的选择：{ [day]: { [mid]: [玩法…] } }
   };
   try {
     var s = localStorage.getItem(STORE_KEY);
     if (s) {
       var o = JSON.parse(s);
-      ['day', 'combo', 'k', 'oddsMin', 'oddsMax', 'inclModel', 'manual'].forEach(function (key) {
+      ['day', 'combo', 'k', 'oddsMin', 'oddsMax', 'inclModel', 'sortBy', 'maxReuse', 'manual'].forEach(function (key) {
         if (o && o[key] !== undefined) state[key] = o[key];
       });
       if (state.combo === 'oddsMix') state.combo = 'manual';   // 旧版「按赔率混合」已改为手动模式
@@ -88,7 +90,7 @@
     },
     {
       k: 'mix3', l: '玩法混合组合', plays: ['胜平负', '让球胜平负', '总进球', '半全场', '比分'], mix: true,
-      desc: '每场从五种玩法里挑 1 条腿，与今日预测推荐完全同口径，按 EV 从高到低排序'
+      desc: '每场从五种玩法里挑 1 条腿，与今日预测推荐完全同口径，按命中概率从高到低排序并限制单腿复用'
     },
     {
       k: 'manual', l: '手动混合组合', plays: ['胜平负', '让球胜平负', '总进球', '半全场', '比分'], manual: true,
@@ -464,13 +466,15 @@
         : cfg.mix ? enumerate(groups, k, lo, hi, null, null)
         : enumerateByMatch(groups, k, lo, hi, cfg))
       : [];
-    /* 统一按 EV 从大到小排列 */
-    combos.sort(function (a, b) { return evOf(b) - evOf(a); });
+    /* 选注：按命中概率（或 EV）排序 + 单腿复用上限，取预算注数 */
+    var picked = pickCombos(combos, { sortBy: state.sortBy, maxReuse: state.maxReuse, budget: TOP_BUDGET });
+    lastPick = picked;
+    combos = picked.list;
     var shown = combos.slice(0, 15);
     lastSim = {
       cfg: cfg, k: k, compText: compText(cfg, k),
       dayL: DAY_L[state.day] || state.day, groups: groups, legTotal: legTotal,
-      combos: combos, shown: shown, lo: lo, hi: hi,
+      combos: combos, shown: shown, lo: lo, hi: hi, pick: picked,
       manualPicks: cfg.manual ? JSON.parse(JSON.stringify(state.manual[state.day] || {})) : null
     };
 
@@ -484,6 +488,48 @@
   }
 
   function evOf(c) { return c.p * c.sp - 1; }
+
+  /* ---------------------------------------------------------- 选注策略
+     问题：直接按 EV 降序截前 N 注，会把同一条腿反复推到前排（实测单腿最多出现 18 次），
+           一条「胆」错掉就报废一大片注单。
+     做法：先按目标排序（命中概率 / EV），再用「单腿复用上限」做贪心挑选，
+           让注数自动收敛到「注数预算」与「上限 × 腿数 / 关数」的较小值。 */
+  var TOP_BUDGET = 50;      // 注数预算：页面展示前 15 注，导出与复盘用完整预算
+  var lastPick = null;
+
+  function pickCombos(all, opt) {
+    opt = opt || {};
+    var sortBy = opt.sortBy === 'ev' ? 'ev' : 'p';
+    var cap = Math.max(0, +opt.maxReuse || 0);
+    var budget = Math.max(1, +opt.budget || TOP_BUDGET);
+    var sorted = all.slice().sort(function (a, b) {
+      return sortBy === 'ev' ? (evOf(b) - evOf(a)) : (b.p - a.p);
+    });
+    function midOf(l) { return (l && l.g) ? l.g.mid : null; }
+    var list = [], cnt = {}, i;
+    if (!cap) {
+      list = sorted.slice(0, budget);
+    } else {
+      for (i = 0; i < sorted.length && list.length < budget; i++) {
+        var c = sorted[i], ids = c.legs.map(midOf);
+        var over = ids.some(function (id) { return id != null && (cnt[id] || 0) >= cap; });
+        if (over) continue;
+        list.push(c);
+        /* 关键：选中即计数，否则上限永不触发（此前这里漏了累加，实测最高复用仍达 9 次） */
+        ids.forEach(function (id) { if (id != null) cnt[id] = (cnt[id] || 0) + 1; });
+      }
+    }
+    if (!cap) {
+      list.forEach(function (c) {
+        c.legs.forEach(function (l) {
+          var id = midOf(l); if (id != null) cnt[id] = (cnt[id] || 0) + 1;
+        });
+      });
+    }
+    var mx = 0;
+    Object.keys(cnt).forEach(function (k2) { if (cnt[k2] > mx) mx = cnt[k2]; });
+    return { list: list, total: sorted.length, sortBy: sortBy, maxReuse: cap, maxUsed: mx, usage: cnt };
+  }
 
   function rangeLabel(lo, hi) {
     if (hi >= HI_CAP) return lo <= LO_MIN ? '全部（3 倍以上）' : lo + ' 倍以上';
@@ -505,7 +551,7 @@
       '于是 2 串 1 分别是：' +
       '总进球 2 条 + 总进球 2 条；胜平负 1 条 + 让球胜平负 1 条；胜平负 1 条 + 总进球 2 条；让球胜平负 1 条 + 总进球 2 条。' +
       '双玩法组合里主玩法固定占 1 场，其余场归另一玩法。' +
-      '组合赔率区间 <b>3 倍以上自由预设（含 50 倍以上）</b>，结果统一按 EV 从高到低排列。' +
+      '组合赔率区间 <b>3 倍以上自由预设（含 50 倍以上）</b>；选注<b>按命中概率降序</b>，并默认限制<b>单腿复用 ≤3 次</b>，避免一条胆选错导致大面积报废。' +
       '同一场比赛不可重复串联（竞彩规则），' +
       '联合概率为各腿腿概率相乘的独立性近似（腿内多结果按概率相加）。<b>模拟结果为结构参考，不是盈利承诺。</b></div>' +
       '</div></div>';
@@ -537,6 +583,14 @@
         '<div class="field"><label>串关关数（场数）</label><div class="seg">' + [2, 3, 4].map(function (n) {
           return '<button data-sk="' + n + '" class="' + (n === state.k ? 'on' : '') + '">' + n + ' 串 1</button>';
         }).join('') + '</div></div>' +
+        '<div class="field"><label>选注排序依据</label><div class="seg">' +
+          [{ k: 'p', l: '命中概率' }, { k: 'ev', l: 'EV 期望' }].map(function (o) {
+            return '<button data-ssort="' + o.k + '" class="' + (o.k === state.sortBy ? 'on' : '') + '">' + o.l + '</button>';
+          }).join('') + '</div></div>' +
+        '<div class="field"><label>单腿复用上限</label><div class="seg">' +
+          [{ v: 0, l: '不限' }, { v: 2, l: '≤2 次' }, { v: 3, l: '≤3 次' }, { v: 5, l: '≤5 次' }].map(function (o) {
+            return '<button data-sreuse="' + o.v + '" class="' + (o.v === state.maxReuse ? 'on' : '') + '">' + o.l + '</button>';
+          }).join('') + '</div></div>' +
         '<div class="field"><label>组合赔率区间</label><div class="seg">' + presets.map(function (pr) {
           var on = state.oddsMin === pr[0] && state.oddsMax === pr[1];
           return '<button data-srange="' + pr[0] + '-' + pr[1] + '" class="' + (on ? 'on' : '') + '">' + presetLabel(pr) + '</button>';
@@ -548,7 +602,7 @@
       (cfg.manual
         ? '已在下方「手动选场」添加 <b>' + manualSelCount() + '</b> 场；每注取 ' + state.k +
           ' 场（' + state.k + ' 串 1 = ' + state.k + ' 腿），每场从你勾选的玩法里各取 1 条复式腿，' +
-          '从所有可行组合里按 EV 从高到低排列。'
+          '从所有可行组合里按命中概率从高到低排列，并按「单腿复用上限」分散挑选。'
         : compText(cfg, state.k)
           ? '当前 ' + state.k + ' 串 1（' + state.k + ' 场 = ' + state.k + ' 腿），每注构成：<b>' + U.esc(compText(cfg, state.k)) + '</b>。'
           : '每场从五种玩法里各挑 1 条腿，' + state.k + ' 串 1 = ' + state.k + ' 场 = ' + state.k + ' 腿。') +
@@ -618,7 +672,7 @@
             '<div><div class="mg-l">候选结果 / 覆盖场次</div><div class="mg-v">' + legTotal + ' 条 / ' + groups.length + ' 场</div></div>' +
             '<div><div class="mg-l">区间内组合数</div><div class="mg-v">' + combos.length.toLocaleString('en-US') + '</div></div>' +
             '<div><div class="mg-l">最高组合赔率</div><div class="mg-v">' + U.odds(combos[0].sp) + '</div></div>' +
-            '<div><div class="mg-l">展示</div><div class="mg-v">前 ' + shown.length + ' 组（EV 降序）</div></div>' +
+            '<div><div class="mg-l">展示</div><div class="mg-v">前 ' + shown.length + ' 组（' + (lastPick && lastPick.sortBy === 'ev' ? 'EV 降序' : '命中概率降序') + '）</div></div>' +
           '</div>' +
           '<p class="tiny muted mt8 mb0">同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」），腿赔率 = <b>腿内最高的 SP</b>（同一场的多个结果是覆盖关系，不做相乘）；' +
           '组合赔率 = 各腿赔率相乘；联合概率 = 各腿腿概率相乘，其中腿概率 = 同场同玩法各结果概率<b>相加</b>（任选其一命中即算该腿命中，独立性近似）。' +
@@ -626,7 +680,10 @@
         '</div></div>';
     }
     return '<div class="card mt16"><div class="card-h"><h2>模拟结果 · ' + U.esc(cfg.l) + '</h2>' +
-      '<span class="hint">' + k + ' 串 1 · ' + k + ' 腿（每腿 1 场 · 同场结果合并为一条腿）· 组合赔率 ' + rangeLabel(lo, hi) + ' · EV 降序' +
+      '<span class="hint">' + k + ' 串 1 · ' + k + ' 腿（每腿 1 场 · 同场结果合并为一条腿）· 组合赔率 ' + rangeLabel(lo, hi) +
+        ' · ' + (lastPick && lastPick.sortBy === 'ev' ? 'EV 降序' : '命中概率降序') +
+        (lastPick ? ' · 候选 ' + lastPick.total + ' 注 → 取 ' + combos.length + ' 注' +
+          ' · 单腿复用上限 ' + (lastPick.maxReuse ? '≤' + lastPick.maxReuse + ' 次（实测最高 ' + lastPick.maxUsed + ' 次）' : '不限（实测最高 ' + lastPick.maxUsed + ' 次）') : '') +
         (ctext ? ' · 每注 ' + U.esc(ctext) : '') + '</span>' +
       (combos.length ? '<button class="btn-ghost" data-simexport style="margin-left:12px">导出结果图片（PNG 长图）</button>' : '') +
       '</div>' + body + '</div>';
@@ -748,7 +805,7 @@
       '<thead><tr><th>#</th><th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th><th>复盘</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
-      '展示前 30 注（按 EV 降序，与「今日」栏目同序）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
+      '展示前 30 注（与该快照生成时的选注口径同序：概率优先 + 单腿复用上限）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
       '整注「对」= 所有腿全中。切换上方模式 / 关数 / 赔率区间即联动过滤对应快照注集。</p></div></div>';
 
     return title + fbNote + hero + table + '</div></div>';
@@ -908,7 +965,7 @@
     var tagTxt = '组合赔率 ' + rangeLabel(S.lo, S.hi);
     ctx.fillText(tagTxt, W - PAD - ctx.measureText(tagTxt).width, 60);
     ink('rgba(255,255,255,.78)'); sf(15, 400);
-    ctx.fillText('日期：' + (S.dayL || state.day) + '　·　排序：EV 降序' +
+    ctx.fillText('日期：' + (S.dayL || state.day) + '　·　选注：' + (S.pick && S.pick.sortBy === 'ev' ? 'EV 降序' : '概率优先 + 单腿复用控制') +
       (S.compText ? '　·　每注 ' + S.compText : '') +
       '　·　生成时间：' + nowStr2(), PAD, 138);
     ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
@@ -1173,6 +1230,16 @@
       U.on(document, 'click', '[data-sk]', function (e, t) {
         state.k = +t.dataset.sk;
         U.$$('[data-sk]').forEach(function (b) { b.classList.toggle('on', b === t); });
+        save(); renderSim();
+      });
+      U.on(document, 'click', '[data-ssort]', function (e, t) {
+        state.sortBy = t.dataset.ssort === 'ev' ? 'ev' : 'p';
+        U.$$('[data-ssort]').forEach(function (b) { b.classList.toggle('on', b === t); });
+        save(); renderSim();
+      });
+      U.on(document, 'click', '[data-sreuse]', function (e, t) {
+        state.maxReuse = Math.max(0, +t.dataset.sreuse || 0);
+        U.$$('[data-sreuse]').forEach(function (b) { b.classList.toggle('on', b === t); });
         save(); renderSim();
       });
       U.on(document, 'click', '[data-srange]', function (e, t) {

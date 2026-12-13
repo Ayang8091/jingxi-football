@@ -134,6 +134,11 @@ function main() {
               day: day, combo: combo, comboLabel: last.cfg.l, k: k,
               lo: last.lo, hi: last.hi,
               count: (last.combos || []).length,
+              /* 记录选注口径：概率优先 + 单腿复用上限（复盘时据此说明为何是这些注） */
+              pick: last.pick ? {
+                sortBy: last.pick.sortBy, maxReuse: last.pick.maxReuse,
+                maxUsed: last.pick.maxUsed, total: last.pick.total
+              } : null,
               combos: compact(last).combos
             });
           });
@@ -152,6 +157,7 @@ function main() {
         businessDate: d,
         snapshottedAt: new Date().toISOString(),
         source: 'api/snapshot.json + sim.html 页面引擎',
+        strategy: '概率优先排序 + 单腿复用上限（避免单胆错导致大面积报废）',
         topNPerParam: TOP_N,
         paramSets: gp.params.length,
         legPoolCount: Object.keys(gp.groups).length,
