@@ -83,6 +83,9 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
+                String scheme = u.getScheme() == null ? "" : u.getScheme();
+                /* 本地离线页（file:///android_asset）必须留在壳里 */
+                if ("file".equals(scheme) || "about".equals(scheme)) return false;
                 String host = u.getHost() == null ? "" : u.getHost();
                 /* 本站与识读后端：壳内打开；其它站点：系统浏览器 */
                 if (host.endsWith("ayang8091.github.io") || host.endsWith(".workbuddy.host")) return false;
