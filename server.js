@@ -73,7 +73,10 @@ var LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 /* 云托管的应用域名每次都可能是新沙箱（jingxi-football-xxxxx.app.workbuddy.host），
    写死在白名单里必然过期 —— 过期后的线上表现就是「识读不了图片：
    当前域名不在白名单」。页面和 /api 本来就同源，浏览器一定带自己的 Origin，
-   所以「Origin == 本次请求的 Host」直接放行。 */
+   所以「Origin == 本次请求的 Host」直接放行。
+   ⚠ 反向代理有时只改 Host、不给 x-forwarded-host（服务看到的 Host 是内网地址），
+   光靠同源比对会漏，所以再放行平台自己的应用域名后缀。 */
+var PLATFORM = /^https?:\/\/[a-z0-9][a-z0-9-]*\.(?:app\.)?workbuddy\.(?:host|cn)$/i;
 function selfOrigin(req) {
   var h = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   if (!h) return '';
@@ -82,7 +85,7 @@ function selfOrigin(req) {
 }
 function allowedOrigin(o, req) {
   if (!o) return false;
-  if (ALLOW.indexOf(o) > -1 || LOOPBACK.test(o)) return true;
+  if (ALLOW.indexOf(o) > -1 || LOOPBACK.test(o) || PLATFORM.test(o)) return true;
   return !!(req && o === selfOrigin(req));
 }
 function cors(req, res) {
