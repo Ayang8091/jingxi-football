@@ -1,0 +1,65 @@
+name: 竞析 · 安卓 APK
+
+# 用 GitHub 的构建机打 APK（自带 JDK 17 + Android SDK），
+# 产物挂到 tag `android-latest` 的 Release 上，手机点链接就能下。
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'assets/icon-*.png'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jingxi-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 缓存签名密钥（保证多次构建同一个签名，可覆盖安装升级）
+        uses: actions/cache@v4
+        with:
+          path: android/keystore
+          key: jingxi-android-keystore-v1
+
+      - name: 环境自检
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<empty>}  ANDROID_HOME=${ANDROID_HOME:-<empty>}"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ls "$SDK/build-tools" || true
+          ls "$SDK/platforms" || true
+
+      - name: 打 APK
+        env:
+          ANDROID_SDK: ${{ env.ANDROID_SDK_ROOT != '' && env.ANDROID_SDK_ROOT || env.ANDROID_HOME }}
+          JX_KS_PASS: jingxi2026
+        run: bash android/build.sh
+
+      - name: 上传到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: 竞析 Android 版
+          body: |
+            手机浏览器点下面的 apk 直接下载安装（不是应用商店版本，允许「未知来源」即可）。
+
+            - 与网页端同一份代码、同一份数据：打开即是最新，无需手动更新
+            - 截图识读、串关模拟、复盘、导出 JSON / PNG 全部可用
+            - 支持 Android 7.0 及以上（覆盖几乎所有在用机型）
+          files: dist/*.apk
+          fail_on_unmatched_files: true
