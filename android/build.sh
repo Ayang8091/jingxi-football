@@ -56,6 +56,7 @@ echo "== 2/6 链接资源（aapt2 link，生成 R.java + 基础 APK）"
   -I "$PLATFORM" \
   --manifest "$APP/AndroidManifest.xml" \
   --java "$BUILD/gen" \
+  -A "$APP/assets" \
   --min-sdk-version "$MIN_SDK" \
   --target-sdk-version "$TARGET_SDK" \
   --version-code "$VERSION_CODE" \
