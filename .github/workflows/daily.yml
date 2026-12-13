@@ -79,13 +79,16 @@ jobs:
             echo "缺昨日快照或赛果，跳过串关复盘"
           fi
 
-      - name: 8. 清理旧缓存（保留最近 7 天）
+      - name: 8. 健康自检（写 api/health.json + 守卫标记）
+        run: node tools/health-check.js --expected "$YESTERDAY" --today "$TODAY"
+
+      - name: 9. 清理旧缓存（保留最近 7 天）
         run: |
           find api/cache/locked -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
           find api/cache/results -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
           find api/cache/sim-snapshots -name '*.json' -type f -mtime +7 -delete 2>/dev/null || true
 
-      - name: 9. Commit & Push（触发 Pages 重新部署）
+      - name: 10. Commit & Push（触发 Pages 重新部署）
         run: |
           git config user.name "jingxi-bot"
           git config user.email "bot@users.noreply.github.com"
@@ -97,9 +100,22 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: 10. 汇总
+      # 先推送再报警：health.json 必须上线，否则页面看不到失败原因
+      - name: 11. 守卫校验（数据没更新则让 run 变红并发邮件）
+        run: |
+          if [ "$HEALTH_FAILED" = "1" ]; then
+            echo "::error title=数据流水线未完成::昨日($YESTERDAY)复盘数据未生成，详见 api/health.json 与上方健康自检日志"
+            exit 1
+          fi
+          echo "守卫通过：数据已按预期更新"
+
+      - name: 12. 汇总
+        if: always()
         run: |
           echo "=== 今日 $TODAY / 复盘 $YESTERDAY ==="
+          if [ -f api/health.json ]; then
+            node -e "var d=require('./api/health.json');console.log('health:',d.status,'failed:',(d.failedKeys||[]).join(',')||'无');(d.checks||[]).forEach(function(c){console.log('   ',(c.ok===true?'OK  ':c.ok===false?'FAIL':'SKIP'),c.label,c.date||'',c.detail)})"
+          fi
           if [ -f api/accuracy.json ]; then
             node -e "var d=require('./api/accuracy.json');console.log('accuracy:',d.businessDate,d.hit+'/'+d.total)"
           fi

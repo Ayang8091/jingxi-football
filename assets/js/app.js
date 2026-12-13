@@ -235,6 +235,28 @@
   /* 截图投喂联动数据（模块级只读缓存；不写回官方数据链路） */
   var linkedMap = {}, reviewMap = {};
 
+  /* 云端流水线健康状态（api/health.json，由 GitHub Actions 每日生成） */
+  var healthData = null;
+
+  function healthStrip() {
+    if (!healthData || !healthData.checks) return '';
+    var st = healthData.status;
+    var cls = st === 'ok' ? 'hb-ok' : (st === 'broken' ? 'hb-bad' : 'hb-na');
+    var icon = st === 'ok' ? '✓' : (st === 'broken' ? '✕' : '○');
+    var title = st === 'ok' ? '数据已自动更新'
+      : (st === 'broken' ? '数据未更新：' + ((healthData.failedLabels && healthData.failedLabels.length ? healthData.failedLabels : (healthData.failedKeys || [])).join('、'))
+        : '本次无新数据（无赛事）');
+    var gen = String(healthData.generatedAt || '').slice(0, 16).replace('T', ' ');
+    var genBj = gen ? gen : '';
+    var badge = healthData.expectedDate ? ('复盘批次 ' + healthData.expectedDate) : '';
+    return '<div class="health-bar ' + cls + '" id="health-bar">' +
+      '<span class="hb-i">' + icon + '</span>' +
+      '<b>' + U.esc(title) + '</b>' +
+      '<span class="hb-meta">' + U.esc(badge) + (genBj ? ' · 更新 ' + U.esc(genBj) + ' UTC' : '') + '</span>' +
+      (st === 'broken' ? '<span class="hb-hint">详情见下方红色提示</span>' : '') +
+      '</div>';
+  }
+
   /* ======================================================================
      页面 1：首页 · 赛事预测列表
      ====================================================================== */
@@ -356,6 +378,18 @@
     function verifyBanner() {
       /* 只在「昨日」视图显示验证横幅；日期严格按北京时间昨日动态计算 */
       if (state.day !== 'yesterday') return '';
+      /* 云端流水线自检失败：直接给出失败项与原因，避免"数据没动"的静默困惑 */
+      if (healthData && healthData.status === 'broken') {
+        var bad = (healthData.checks || []).filter(function (c) { return c.ok === false; });
+        return '<div class="verify-banner stale broken" id="verify-banner">' +
+          '<div class="vb-icon">✕</div>' +
+          '<div class="vb-body"><div class="vb-title">昨日(' + YESTERDAY + ')数据未更新 · 流水线自检失败</div>' +
+          '<div class="vb-sub">' + bad.map(function (c) {
+            return U.esc(c.label) + '：' + U.esc(c.detail);
+          }).join('；') + '。抓取类失败多为云端节点访问体彩接口被拦，本地跑一次即可补齐。</div></div>' +
+          '<div class="vb-stat"><b>!</b><small>待补齐</small></div>' +
+          '</div>';
+      }
       /* 真实数据：必须 businessDate === 昨日，否则视为旧批次，绝不冒充昨日 */
       if (realAcc && realAcc.total && realAcc.businessDate === YESTERDAY) {
         var rate = realAcc.rate === null ? '—' : U.pct(realAcc.rate, 1);
@@ -393,7 +427,7 @@
 
     var host = U.byId('home-body');
     host.innerHTML =
-      notice + kpis + toolbar + '<div id="verify-slot">' + verifyBanner() + '</div>' +
+      notice + kpis + toolbar + '<div id="verify-slot">' + healthStrip() + verifyBanner() + '</div>' +
       '<div class="grid-side">' +
         '<div>' +
           '<div class="card" id="list-card">' +
@@ -494,7 +528,7 @@
       var box = U.byId('match-list');
       var dayLab = DAYS.filter(function (d) { return d.k === state.day; })[0].l;
       var slot = U.byId('verify-slot');
-      if (slot) slot.innerHTML = verifyBanner();
+      if (slot) slot.innerHTML = healthStrip() + verifyBanner();
       /* 昨日视图：只展示 businessDate 严格等于昨日的真实数据；旧批次/无数据 → 空态 */
       if (state.day === 'yesterday') {
         if (realAcc && realAcc.businessDate === YESTERDAY && realAcc.matches && realAcc.matches.length) {
@@ -828,13 +862,24 @@
 
     /* 异步加载真实准确率数据（赛前锁定 + 官方开奖），成功则优先展示真实验证 */
     if (typeof fetch === 'function') {
+      /* 云端流水线健康状态：只读展示，失败不影响主流程 */
+      fetch('api/health.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (h) {
+        if (h && h.checks) {
+          healthData = h;
+          var hs = U.byId('verify-slot');
+          if (hs) hs.innerHTML = healthStrip() + verifyBanner();
+        }
+      }).catch(function () { /* 无健康数据：不展示状态条 */ });
+
       fetch('api/accuracy.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (doc) {
         if (doc && doc.total && doc.matches && doc.matches.length) {
           realAcc = doc;
           var slot = U.byId('verify-slot');
-          if (slot) slot.innerHTML = verifyBanner();
+          if (slot) slot.innerHTML = healthStrip() + verifyBanner();
           if (state.day === 'yesterday') renderList();
         }
       }).catch(function () { /* 无真实数据：保持演示兜底 */ });

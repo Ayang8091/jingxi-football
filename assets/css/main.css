@@ -360,6 +360,26 @@ main { padding: 24px 0 56px; }
 .verify-banner.real { border-left: 3px solid var(--lose); }
 .verify-banner.demo { border-left: 3px solid var(--accent); }
 .verify-banner.stale { border-left: 3px solid var(--accent); }
+.verify-banner.broken { border-left: 3px solid var(--win); background: var(--win-soft); }
+.verify-banner.broken .vb-icon { background: #f8d7d7; color: var(--win); }
+.verify-banner.broken .vb-stat b { color: var(--win); }
+
+/* 云端流水线健康状态条（api/health.json） */
+.health-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 7px 12px; border-radius: var(--r);
+  font-size: 11.5px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2);
+}
+.health-bar .hb-i { flex: 0 0 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
+.health-bar b { font-weight: 700; color: var(--ink); }
+.health-bar .hb-meta { font-family: var(--mono); color: var(--ink-3); font-size: 10.5px; }
+.health-bar .hb-hint { margin-left: auto; color: var(--win); font-weight: 700; }
+.health-bar.hb-ok { border-color: #b3ddcd; background: var(--lose-soft); }
+.health-bar.hb-ok .hb-i { background: #d3efe3; color: var(--lose); }
+.health-bar.hb-bad { border-color: #e9b3b3; background: var(--win-soft); }
+.health-bar.hb-bad .hb-i { background: #f8d7d7; color: var(--win); }
+.health-bar.hb-na { border-color: var(--line-2); }
+.health-bar.hb-na .hb-i { background: var(--line); color: var(--ink-3); }
 .verify-banner.stale .vb-icon { background: var(--accent-soft); color: var(--accent); }
 .verify-banner.stale .vb-stat b { color: var(--ink-3); }
 
