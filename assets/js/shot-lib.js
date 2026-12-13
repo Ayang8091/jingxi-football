@@ -279,6 +279,12 @@
       .filter(function (s, i, arr) { return arr.indexOf(s) === i; });
   }
 
+  /* 本机是否已有这一天的识读/编辑记录（没有就应该显示空白骨架） */
+  function hasLocal(date) {
+    var o = overrideAll()[date];
+    return !!(o && Array.isArray(o.rows) && o.rows.length);
+  }
+
   JX.shot = {
     PLAYS: PLAYS,
     HMAP: HMAP,
@@ -293,6 +299,7 @@
     recsFor: recsFor,
     playOfValue: playOfValue,
     parsePicks: parsePicks,
+    hasLocal: hasLocal,
     overrideAll: overrideAll
   };
 })(window);

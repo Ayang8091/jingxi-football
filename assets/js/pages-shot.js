@@ -46,10 +46,20 @@
   function loadAll() {
     S.index().then(function (idx) {
       state.dates = idx.dates || [];
-      var want = state.date || state.dates[0] || bjDate();
+      var want = state.date || bjDate();
+      /* 关键口径：**没识读过就是空的**。只有本机真正识读/编辑过的那一天才带预测值，
+         否则直接给「官方场次骨架 + 空预测列」，避免把历史清单当成刚上传这张图的结果。 */
+      if (!S.hasLocal(want)) {
+        state.date = want;
+        state.doc = skeletonDoc(want);
+        state.loaded = true;
+        state.dirty = 0;
+        render();
+        return Promise.resolve();
+      }
       return S.load(want).then(function (doc) {
         state.date = want;
-        state.doc = doc;
+        state.doc = doc || skeletonDoc(want);
         state.loaded = true;
         state.dirty = 0;
         render();
@@ -62,12 +72,67 @@
     });
   }
 
+  /* 官方骨架：编号/时间/联赛/主客队来自官方赛程，预测列一律留空 */
+  function officialRowsFor(date) {
+    var ms = (D && D.matches) || [];
+    var dayKey = (date === bjDate()) ? 'today' : null;
+    return ms.filter(function (m) {
+      if (m.businessDate === date) return true;
+      if (dayKey && m.day === dayKey) return true;
+      return false;
+    }).map(function (m) {
+      function has(play, raw) {
+        if (!raw) return false;
+        if (play === '胜平负') return !!(raw.had && raw.had.h);
+        if (play === '让球胜平负') return !!(raw.hhad && raw.hhad.h);
+        if (play === '总进球') return !!(raw.ttg && raw.ttg.s0);
+        if (play === '比分') return !!(raw.crs && Object.keys(raw.crs).length);
+        if (play === '半全场') return !!(raw.hafu && Object.keys(raw.hafu).length);
+        return true;
+      }
+      var raw = m._raw || null;
+      return {
+        no: String(m.no || '').replace(/\D/g, '').slice(-3),
+        matchNum: m.no || '',
+        matchId: m.matchId,
+        league: m.league || '',
+        time: m.kickoff || '',
+        home: (m.home && (m.home.short || m.home.name)) || '',
+        away: (m.away && (m.away.short || m.away.name)) || '',
+        picks: {},
+        matched: true,
+        nameMatched: true,
+        official: raw ? {
+          hasHad: has('胜平负', raw), hasHhad: has('让球胜平负', raw), hasTtg: has('总进球', raw),
+          hasCrs: has('比分', raw), hasHafu: has('半全场', raw)
+        } : null,
+        edited: false, note: ''
+      };
+    });
+  }
+
+  function skeletonDoc(date) {
+    var rows = officialRowsFor(date);
+    return {
+      date: date, status: 'empty', source: 'official-skeleton',
+      createdAt: null, confirmedAt: null,
+      rowCount: rows.length, matchedCount: rows.length,
+      plays: PLAYS, rows: rows
+    };
+  }
+
   function switchDate(date) {
     if (!date || date === state.date) return;
     if (state.dirty && !global.confirm('当前有 ' + state.dirty + ' 处修改尚未保存，切换日期会丢弃这些修改，继续？')) return;
     state.date = date; state.doc = null; state.loaded = false; state.dirty = 0;
     render();
-    S.load(date).then(function (doc) { state.doc = doc; state.loaded = true; render(); });
+    if (!S.hasLocal(date)) {
+      state.doc = skeletonDoc(date); state.loaded = true; render();
+      return;
+    }
+    S.load(date).then(function (doc) {
+      state.doc = doc || skeletonDoc(date); state.loaded = true; render();
+    });
   }
 
   function render() {
@@ -114,15 +179,21 @@
         '</div></div></div>';
     }
     var ok = d.status === 'confirmed';
+    var empty = d.status === 'empty';
     var miss = d.rows.filter(function (r) { return r.matched === false; }).length;
+    var badge = ok ? '已确认 · 串关可用' : (empty ? '未识读 · 预测列为空' : '草稿 · 未联动');
     return '<div class="wrap"><div class="shot-strip">' +
       '<div class="sb-in">' +
         '<span class="sb-dot"' + (ok ? '' : ' style="background:#f0bd6a;box-shadow:0 0 0 3px rgba(240,189,106,.22)"') + '></span>' +
         '<span class="sb-txt">截图识读 · ' + U.esc(d.date) + '</span>' +
-        '<span class="sb-meta">识别 ' + d.rows.length + ' 场 · 匹配 ' + d.matchedCount + '/' + d.rows.length +
-          (miss ? ' · 未匹配 ' + miss : '') + ' · 玩法 ' + d.plays.filter(function (p) { return usedPlays()[p]; }).length + ' 种</span>' +
+        '<span class="sb-meta">' +
+          (empty
+            ? '官方赛程骨架 ' + d.rows.length + ' 场 · 预测列留空，等识读'
+            : '识别 ' + d.rows.length + ' 场 · 匹配 ' + d.matchedCount + '/' + d.rows.length +
+              (miss ? ' · 未匹配 ' + miss : '') + ' · 玩法 ' + d.plays.filter(function (p) { return usedPlays()[p]; }).length + ' 种') +
+        '</span>' +
         '<span class="sb-right">' +
-          '<span class="shot-badge' + (ok ? ' ok' : '') + '">' + (ok ? '已确认 · 串关可用' : '草稿 · 未联动') + '</span>' +
+          '<span class="shot-badge' + (ok ? ' ok' : '') + '">' + badge + '</span>' +
         '</span>' +
       '</div></div></div>';
   }
@@ -177,25 +248,32 @@
   function tableCard() {
     var d = state.doc;
     var ok = d.status === 'confirmed';
+    var empty = d.status === 'empty';
     var rows = d.rows.map(rowHTML).join('');
     var head2 = '<tr><th>编号</th><th>时间</th><th>联赛</th><th>主队</th><th>客队</th>' +
       PLAYS.map(function (p) { return '<th>' + p + '</th>'; }).join('') +
       '<th>核对</th></tr>';
     return '<div class="wrap mt16"><div class="card">' +
       '<div class="card-h"><h2>② 人工核准 · ' + d.rows.length + ' 场</h2>' +
-        '<span class="hint">直接改格子即可；多个结果用逗号分隔（如 <code>主胜,平局</code>）</span></div>' +
+        '<span class="hint">' + (empty
+          ? '尚未识读 · 预测列留空，上传截图后自动填入'
+          : '直接改格子即可；多个结果用逗号分隔（如 <code>主胜,平局</code>）') + '</span></div>' +
       '<div class="card-b flush"><div class="scrollx"><table class="shot-tbl"><thead>' + head2 + '</thead><tbody id="shot-rows">' + rows + '</tbody></table></div></div>' +
       '<div class="shot-acts">' +
         (ok
           ? '<button class="btn-ghost" data-shot-save>保存修改</button>' +
             '<button class="btn-brand" data-shot-undo>撤销确认（退回草稿）</button>'
-          : '<button class="btn-brand" data-shot-confirm' + (unmatchedCount() ? ' disabled' : '') + '>确认并联动</button>' +
-            '<button class="btn-ghost" data-shot-save>保存草稿</button>') +
+          : '<button class="btn-brand" data-shot-confirm' + ((unmatchedCount() || empty) ? ' disabled' : '') + '>确认并联动</button>' +
+            '<button class="btn-ghost" data-shot-save' + (empty ? ' disabled' : '') + '>保存草稿</button>') +
         '<button class="btn-ghost" data-shot-export>导出 JSON</button>' +
         '<span class="spacer"></span>' +
-        '<span class="tiny muted" id="shot-dirty">' + (state.dirty ? '有 ' + state.dirty + ' 处修改待保存' : (ok ? '当前状态：已确认' : '当前状态：草稿（未联动）')) + '</span>' +
-        '<button class="btn-ghost" data-shot-reset>还原为识别原值</button>' +
+        '<span class="tiny muted" id="shot-dirty">' + (state.dirty ? '有 ' + state.dirty + ' 处修改待保存' : (ok ? '当前状态：已确认' : (empty ? '当前状态：未识读' : '当前状态：草稿（未联动）'))) + '</span>' +
+        '<button class="btn-ghost" data-shot-reset' + (empty ? ' disabled' : '') + '>清空当前值</button>' +
       '</div>' +
+      (empty
+        ? '<div class="shot-acts" style="border-top:1px dashed var(--line);background:var(--panel-2);color:var(--ink-2)">' +
+          '下面是官方赛程骨架，<b>预测列故意留空</b>：上传当天截图、识读完成后才会填进来。' +
+          '也可以手工填，填完同样能按「确认并联动」。</div>' : '') +
       (unmatchedCount() && !ok
         ? '<div class="shot-acts" style="border-top:1px dashed var(--line);background:var(--warn-soft);color:var(--warn)">' +
           '有 <b>' + unmatchedCount() + '</b> 场没和官方赛程对上（编号或主客队不一致），补齐预测结果后即可确认。' +
@@ -316,10 +394,11 @@
 
     var reset = host.querySelector('[data-shot-reset]');
     if (reset) reset.addEventListener('click', function () {
-      if (!global.confirm('将清空本机所有人工修改，恢复为识别原值（状态一并退回草稿），确定？')) return;
-      S.reset(state.doc.date).then(function (doc) {
-        state.doc = doc; state.dirty = 0;
-        flash('已还原为识别原值。', 'ok');
+      if (!global.confirm('将清空表格里所有预测值（官方场次骨架保留，已确认状态一并撤销），确定？')) return;
+      S.reset(state.doc.date).then(function () {
+        state.doc = skeletonDoc(state.doc.date || state.date);
+        state.dirty = 0;
+        flash('已清空当前预测值，回到「未识读」状态；重新上传截图即可重新识读。', 'ok');
         render();
       });
     });
@@ -364,8 +443,19 @@
     if (dt) dt.textContent = '有 ' + state.dirty + ' 处修改待保存';
   }
 
+  function anyPick() {
+    return (state.doc ? state.doc.rows : []).some(function (r) {
+      return Object.keys(r.picks || {}).some(function (k) { return (r.picks[k] || []).length; });
+    });
+  }
+
   function doSave(confirmIt) {
     var d = state.doc;
+    if (confirmIt && (d.status === 'empty' || !anyPick())) {
+      flash('还没有任何预测值：先上传截图识读（或手工填几场），再按「确认并联动」。', 'err');
+      render();
+      return;
+    }
     if (confirmIt && unmatchedCount()) {
       flash('还有 ' + unmatchedCount() + ' 场没和官方赛程对上，先把它们补齐或清空，再确认。', 'err');
       render();
@@ -561,6 +651,9 @@
 
   /* 测试/调试用：把「云模型识读结果」走一遍官方对位与值规范化（不依赖浏览器解码图片） */
   JX.shotBuildDoc = function (recog) { return buildDocFrom(recog); };
+
+  /* 测试/调试用：强制重新从数据层读一遍（相当于刷新清单） */
+  JX.shotReload = function () { state.loaded = false; state.doc = null; loadAll(); };
 
   JX.renderShot = function () {
     if (!state.loaded) { render(); loadAll(); return; }

@@ -84,8 +84,12 @@
     return cands.filter(function (m) { return m.id === 'auto'; })[0] || cands[0] || null;
   }
 
-  /* 图片 → dataURL（长图切片：竖着一整张 5000px 会被模型压缩到看不清小字） */
-  var SLICE_H = 1500, OVERLAP = 90, MAX_W = 1500;
+  /* 图片 → dataURL（长图切片：竖着一整张 5000px 会被模型压缩到看不清小字）
+     ⚠ 画布面积有硬上限：iOS Safari 单画布约 4096² ≈ 1670 万像素，超了 drawImage
+     会画出空白（桌面 Chrome 上限更高，所以桌面能过、手机报错）。这里按
+     「最大边 + 总像素」双重钳制，宁可小一点也不能出空白图。 */
+  var SLICE_H = 1100, OVERLAP = 80;
+  var MAX_W = 1100, MAX_H = 1600, MAX_PX = 3.6e6;   // 单块画布上限（约 360 万像素）
 
   function fileToImage(file) {
     return new Promise(function (resolve, reject) {
@@ -97,25 +101,50 @@
     });
   }
 
-  function sliceOf(img, y0, h) {
-    var scale = Math.min(2, MAX_W / img.width);        // 小图放大有助小字识别，大图不缩太多
-    var cw = Math.round(img.width * scale);
-    var ch = Math.round(h * scale);
+  function scaleFor(w, h) {
+    var s = Math.min(2, MAX_W / w, MAX_H / h);
+    var px = w * h * s * s;
+    if (px > MAX_PX) s = Math.sqrt(MAX_PX / (w * h));
+    return Math.max(0.15, s);
+  }
+
+  function drawSlice(img, y0, h, quality) {
+    var s = scaleFor(img.width, h);
+    var cw = Math.max(32, Math.round(img.width * s));
+    var ch = Math.max(32, Math.round(h * s));
     var cv = document.createElement('canvas');
     cv.width = cw; cv.height = ch;
     var ctx = cv.getContext('2d');
+    if (!ctx) return null;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, y0, img.width, h, 0, 0, cw, ch);
-    return cv.toDataURL('image/jpeg', 0.92);
+    ctx.fillStyle = '#fff';            // 透明底压成白底，避免模型把透明当空白
+    ctx.fillRect(0, 0, cw, ch);
+    try { ctx.drawImage(img, 0, y0, img.width, h, 0, 0, cw, ch); } catch (e) { return null; }
+    var url = '';
+    try { url = cv.toDataURL('image/jpeg', quality); } catch (e) { return null; }
+    /* iOS 超限时会静默返回空 dataURL —— 必须显式判掉，不能拿空图去请求模型 */
+    if (!url || url.length < 2000) return null;
+    cv.width = cv.height = 0;          // 尽早释放画布内存（手机内存紧张）
+    return url;
+  }
+
+  /* 切一块进队列；这块画不出来就把高度对半拆，**两半都要**（否则下半截会整段丢失） */
+  function pushSlice(img, y0, h, out) {
+    var url = drawSlice(img, y0, h, 0.9) || drawSlice(img, y0, h, 0.7);
+    if (url) { out.push({ y: y0, dataURL: url }); return; }
+    if (h <= 80) throw new Error('本机画布放不下这张图（图片过大），请先裁剪或压缩后再上传');
+    var half = Math.round(h / 2);
+    pushSlice(img, y0, half, out);
+    pushSlice(img, y0 + half, h - half, out);
   }
 
   function slicesOf(img) {
     var out = [], y = 0, H = img.height;
-    if (H <= SLICE_H) return [{ y: 0, dataURL: sliceOf(img, 0, H) }];
+    if (H <= SLICE_H) { pushSlice(img, 0, H, out); return out; }
     while (y < H) {
       var h = Math.min(SLICE_H, H - y);
-      out.push({ y: y, dataURL: sliceOf(img, y, h) });
+      pushSlice(img, y, h, out);
       if (y + h >= H) break;
       y += SLICE_H - OVERLAP;
     }
@@ -156,7 +185,7 @@
     try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
   }
 
-  async function callSlice(dataURL, idx, total, tried) {
+  async function callSlice(dataURL, idx, total, tried, noRF) {
     tried = tried || [];
     var model = pickModel(null, tried);
     if (!model) throw new Error('模型清单为空，无法识读');
@@ -172,9 +201,10 @@
         }
       ],
       stream: true,
-      temperature: 0.1,
-      response_format: { type: 'json_object' }
+      temperature: 0.1
     };
+    /* 部分网关对视觉请求不接受 response_format：先带，被拒再摘掉重试 */
+    if (!noRF) body.response_format = { type: 'json_object' };
     try {
       var text = await collect(client.llm.chat.completions.create(body));
       var doc = parseJSON(text);
@@ -182,9 +212,13 @@
       return doc;
     } catch (e) {
       var code = (e && e.error && e.error.code) || '';
-      /* 模型不吃图 / 参数不被接受 → 换下一个候选模型再试一次 */
-      if (tried.length < 2 && /request_|model_not|invalid/i.test(code || e.message || '')) {
-        return callSlice(dataURL, idx, total, tried.concat([model.id]));
+      /* 1) 参数被拒 → 摘掉 response_format 同模型重试 */
+      if (!noRF && /request_|invalid/i.test(code)) {
+        return callSlice(dataURL, idx, total, tried, true);
+      }
+      /* 2) 模型不吃图 / 未开放 → 换下一个候选模型（最多换 2 个） */
+      if (tried.length < 2 && /model_not|model_|request_|invalid/i.test(code || e.message || '')) {
+        return callSlice(dataURL, idx, total, tried.concat([model.id]), noRF);
       }
       throw e;
     }
@@ -221,14 +255,15 @@
   /* 错误文案：把云服务的 code 翻成人话（不暴露后端细节） */
   function explain(e) {
     var code = (e && e.error && e.error.code) || (e && e.code) || '';
+    var tag = code ? '[' + code + '] ' : '';
     if (/auth_/.test(code) || /origin/i.test(String(e && e.message))) {
-      return '当前域名不在云服务允许的来源里：识读只能在已发布的应用域名下使用（本地文件或 GitHub Pages 会被拒绝）。';
+      return tag + '当前域名不在云服务允许的来源里：识读只能在已发布的应用域名下使用（本地文件或 GitHub Pages 会被拒绝）。';
     }
-    if (code === 'capability_disabled') return '应用的大模型能力未开启，需要在云服务里启用后再试。';
-    if (code === 'login_required') return '该应用要求登录后才能调用模型。';
-    if (code === 'model_not_granted') return '当前模型未对本应用开放，请换一个模型。';
-    if (/^quota_/.test(code)) return '调用额度不足或触发限流，稍后再试。';
-    if (/^gateway_|^model_/.test(code)) return '模型服务暂时不可用，稍后再试（已有内容不会丢）。';
+    if (code === 'capability_disabled') return tag + '应用的大模型能力未开启，需要在云服务里启用后再试。';
+    if (code === 'login_required') return tag + '该应用要求登录后才能调用模型。';
+    if (code === 'model_not_granted') return tag + '当前模型未对本应用开放，请换一个模型。';
+    if (/^quota_/.test(code)) return tag + '调用额度不足或触发限流，稍后再试。';
+    if (/^gateway_|^model_/.test(code)) return tag + '模型服务暂时不可用，稍后再试（已有内容不会丢）。';
     return (e && e.message) ? e.message : '识读失败，请重试';
   }
 
