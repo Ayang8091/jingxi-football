@@ -742,6 +742,8 @@ input[type="checkbox"][data-leg] {
 .rv-detail td { vertical-align:top; }
 .rv-res { display:inline-block; padding:2px 9px; border-radius:12px; font-size:12px; font-weight:700; white-space:nowrap; }
 .rv-res.ok { background:var(--lose-soft); color:var(--lose); border:1px solid #bfe6d8; }
+.rv-detail tr.rv-row-hit td { background:var(--lose-soft); }
+.rv-detail tr.rv-row-hit td:first-child { box-shadow:inset 3px 0 0 var(--lose); }
 .rv-res.no { background:var(--win-soft); color:var(--win); border:1px solid #f3c9c9; }
 .rv-res.pend { background:var(--panel-2); color:var(--ink-3); border:1px solid var(--line); }
 .rv-fallback { margin:12px 16px 0; padding:9px 13px; background:var(--warn-soft); border:1px solid #eed9a8; border-radius:var(--r-sm); font-size:12px; color:var(--warn); }

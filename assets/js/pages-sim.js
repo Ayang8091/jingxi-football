@@ -880,24 +880,28 @@
       '上方大号百分比是<b>整注命中率</b>（组合级），不是单腿命中率的加权，也不是「每场对错的平均」。' +
       '<br>复盘时间 ' + U.esc((doc.computedAt || '').replace('T', ' ').slice(0, 19)) + '</div></div>';
 
-    /* 逐注表格：与今日栏目同构，EV 降序（快照已按此排序） */
-    var rows = group.combos.slice(0, 30).map(function (c, i) {
+    /* 逐注表格：与统计口径完全一致——判定多少注就展示多少注。
+       此前只画前 30 行，而统计分母是 50 注，命中注多排在 31 名之后，
+       导致「表里只看到 1 个 ✓ 却显示 12%」的观感冲突。 */
+    var rows = group.combos.map(function (c, i) {
       var hit = c.hit;
       var badge = hit === true ? '<span class="rv-res ok">✓ 对</span>'
         : (hit === false ? '<span class="rv-res no">✗ 错</span>' : '<span class="rv-res pend">待定</span>');
       var legs = c.legs.map(function (leg, li) {
         return rvLegLine(leg, c.legHits && c.legHits[li], pool);
       }).join('');
-      return '<tr><td><b>' + (i + 1) + '</b></td>' +
+      return '<tr' + (hit === true ? ' class="rv-row-hit"' : '') + '><td><b>' + (i + 1) + '</b></td>' +
         '<td style="max-width:520px">' + legs + '</td>' +
         '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
         '<td>' + badge + '</td></tr>';
     }).join('');
     var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
-      '<thead><tr><th>#</th><th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th><th>整注复盘<br><span class="tiny muted">全腿中=对</span></th></tr></thead>' +
+      '<thead><tr><th>#<br><span class="tiny muted">共 ' + group.combos.length + ' 注</span></th>' +
+      '<th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th>' +
+      '<th>整注复盘<br><span class="tiny muted">✓对 ' + group.hit + ' 注 · 全腿中=对</span></th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
-      '展示前 30 注（与该快照生成时的选注口径同序：概率优先 + 单腿复用上限）。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
+      '本表展示该参数组<b>全部 ' + group.combos.length + ' 注</b>（与统计分母一致：命中 ' + group.hit + ' 注 / 判定 ' + group.total + ' 注），绿色底为命中注；按快照生成时的选注口径排序。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定；' +
       '整注「对」= 所有腿全中。切换上方模式 / 关数 / 赔率区间即联动过滤对应快照注集。</p></div></div>';
 
     return title + fbNote + hero + table + '</div></div>' + compareCard(doc);
@@ -1164,7 +1168,7 @@
       return txt + '…';
     }
 
-    var items = R.group.combos.slice(0, 30).map(function (c, i) {
+    var items = R.group.combos.map(function (c, i) {
       return {
         rank: i + 1, odds: c.sp, p: c.p, hit: c.hit,
         legs: c.legs.map(function (leg, li) {
