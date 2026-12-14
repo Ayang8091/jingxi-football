@@ -1,53 +1,59 @@
 {
  "_note": "云端流水线健康状态：由 tools/health-check.js 在 GitHub Actions 每日运行后生成，供前端显示数据新鲜度与失败原因。",
- "generatedAt": "2026-12-13T04:04:56.899Z",
- "expectedDate": "2026-12-12",
- "todayDate": "2026-12-13",
- "status": "ok",
- "failedKeys": [],
- "failedLabels": [],
+ "generatedAt": "2026-12-14T18:08:29.909Z",
+ "expectedDate": "2026-12-14",
+ "todayDate": "2026-12-15",
+ "status": "broken",
+ "failedKeys": [
+  "snapshot",
+  "sim"
+ ],
+ "failedLabels": [
+  "官方赛程快照",
+  "串关复盘"
+ ],
  "checks": [
   {
    "k": "snapshot",
    "label": "官方赛程快照",
-   "ok": true,
+   "ok": false,
    "date": "2026-12-13",
-   "detail": "25 场 · 0.8 小时前"
+   "detail": "25 场 · 38.8 小时前"
   },
   {
    "k": "locked",
    "label": "今日赛前锁定",
-   "ok": true,
-   "date": "2026-12-13",
-   "detail": "20 场已锁定"
+   "ok": null,
+   "date": "2026-12-15",
+   "detail": "今日赛程未发布或未锁定（软提示）"
   },
   {
    "k": "results",
    "label": "昨日开奖抓取",
-   "ok": true,
-   "date": "2026-12-12",
-   "detail": "20 场有果 / 0 场未开 / 0 场失败"
+   "ok": null,
+   "date": "2026-12-14",
+   "detail": "昨日无锁定批次，跳过"
   },
   {
    "k": "accuracy",
    "label": "真实准确率",
-   "ok": true,
+   "ok": null,
    "date": "2026-12-12",
-   "detail": "45/180（25.0%）"
+   "detail": "昨日无赛果，沿用历史批次"
   },
   {
-   "k": "inbox",
-   "label": "截图投喂复盘",
+   "k": "shot",
+   "label": "截图预测清单",
    "ok": null,
-   "date": null,
-   "detail": "无联动数据，跳过"
+   "date": "2026-12-13",
+   "detail": "草稿（未联动） · 20 场 · 匹配 20"
   },
   {
    "k": "sim",
    "label": "串关复盘",
-   "ok": true,
+   "ok": false,
    "date": "2026-12-12",
-   "detail": "218/2990"
+   "detail": "仍停在 2026-12-12"
   }
  ]
 }
