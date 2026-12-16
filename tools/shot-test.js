@@ -196,6 +196,14 @@ async function inboxPart() {
     assert.ok(doc.querySelector('[data-shot-reset]').hasAttribute('disabled'), '清空当前值应禁用');
   });
 
+  ok('今天没有历史清单时，日期下拉也显示今天（不再错位到上一次识读的日期）', function () {
+    var sel = doc.getElementById('shot-date');
+    var vals = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+    assert.ok(vals.indexOf(TODAY) > -1, '下拉里没有今天：' + vals.join(','));
+    assert.strictEqual(sel.value, TODAY, '下拉选中项不是今天：' + sel.value);
+    assert.ok(bodyText(w1).indexOf('尚无 shot-' + TODAY + '.json') > -1, '没说明这是官方骨架、尚无清单文件');
+  });
+
   /* ------------------------------------------------ 识读第一张图（批次 1） */
   console.log('截图预测清单 · 五玩法识读:');
   var built = w1.JX.shotBuildDoc(recogFixture(FX));

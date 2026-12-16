@@ -21,6 +21,9 @@
   var CLOUD = 'https://jingxi-football-72579.app.workbuddy.host/';
   var GH = 'https://ayang8091.github.io/jingxi-football/';
   var TIMEOUT = 6000;
+  /* 官方实时中继在服务端要向体彩网取数，偶发 10~20 秒；别用 6 秒把它掐掉。
+     服务端有 45 秒缓存 + 后台续杯，正常情况仍是毫秒级返回。 */
+  var TIMEOUT_LIVE = 25000;
   var KEY_SRC = 'jx.net.src.v2';
   var KEY_CACHE = 'jx.net.cache.v2';
   var CACHE_MAX = 60;
@@ -146,7 +149,8 @@
       }
       var base = tries[i++];
       var u = withShare(base + String(path).replace(/^\.?\//, '') + (query || ''));
-      return timedFetch(u, TIMEOUT).then(function (txt) {
+      var ms = /\/api\/live\.json(?:[?#]|$)/.test(String(path)) ? TIMEOUT_LIVE : TIMEOUT;
+      return timedFetch(u, ms).then(function (txt) {
         var j = JSON.parse(txt);
         remember(base);
         var c = readCache();

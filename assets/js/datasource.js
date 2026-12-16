@@ -31,6 +31,10 @@
   var API = 'https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry';
   var POOLS = 'hhad,had,ttg,crs,hafu';
   var SNAPSHOT_URL = (global.JX_BASE || '') + 'api/snapshot.json';   // 站点内置官方数据快照（同源，随站点发布）
+  /* 第一方实时中继：App 里的页面是 file://，外网直连官方接口在手机上经常被
+     DNS / 运营商 / 公共 CORS 中继拦掉（网页版却正常），所以先走云端服务端代取，
+     再退官方直连和公共中继。这个 json 会被 net.js 接管，按 cloud → github → 内置 的顺序取。 */
+  var RELAY_URL = (global.JX_BASE || '') + 'api/live.json';
   var CACHE_KEY = 'jx.ds.cache.v2';
   var CACHE_TTL = 6 * 60 * 60 * 1000;   // 6 小时内视为新鲜，先渲染再后台校准
 
@@ -53,6 +57,7 @@
     progress: '',
     error: '',
     lastLatency: 0,
+    channel: '',             // 本次走通哪条通道（云端中继 / 官方直连 / 公共中继）
     remoteUpdate: ''         // 接口返回的 lastUpdateTime
   };
   var listeners = [];
@@ -521,25 +526,34 @@
     var url = API + '?poolCode=' + POOLS + '&channel=c';
     var t0 = Date.now();
 
-    /* 尝试序列：每个环节失败自动进入下一个 */
+    /* 尝试序列：第一方实时中继 → 官方直连（含补 Referer）→ 公共 CORS 中继。
+       每个环节失败自动进入下一个；任何一个成功都会带上自己的通道名，状态条能看见。 */
     var attempts = [
-      function () { return fetchJSON(url, null, 10000); },
-      function () { return fetchJSON(url, { referrer: 'https://www.sporttery.cn/' }, 10000); }
+      { name: '云端实时中继', run: function () { return fetchJSON(RELAY_URL + '?t=' + Date.now(), null, 9000); } },
+      { name: '官方接口直连', run: function () { return fetchJSON(url, null, 10000); } },
+      { name: '官方接口（补 Referer）', run: function () { return fetchJSON(url, { referrer: 'https://www.sporttery.cn/' }, 10000); } }
     ];
     PROXIES.forEach(function (px) {
-      attempts.push(function () { return fetchJSON(px.wrap(url), null, 9000); });
+      attempts.push({ name: px.name + ' 中继', run: function () { return fetchJSON(px.wrap(url), null, 9000); } });
     });
 
     function tryAt(i) {
-      if (i >= attempts.length) {
-        return Promise.reject(new Error('所有通道均不可达'));
-      }
-      return attempts[i]().then(parsePayload).catch(function () { return tryAt(i + 1); });
+      if (i >= attempts.length) return Promise.reject(new Error('所有通道均不可达'));
+      var a = attempts[i];
+      return a.run().then(function (j) {
+        /* net.js 在所有来源都失败时会把上次的缓存 JSON 交回来；实时数据不能拿旧缓存冒充 */
+        if (global.JX_NET && global.JX_NET.source && global.JX_NET.source() === 'cache') {
+          throw new Error('缓存不是实时数据');
+        }
+        var p = parsePayload(j);
+        p.channel = a.name;
+        return p;
+      }).catch(function () { return tryAt(i + 1); });
     }
 
     return tryAt(0).then(function (payload) {
       state.lastLatency = Date.now() - t0;
-      state.channel = state.channel || '直连';
+      state.channel = payload.channel || '直连';
       return payload;
     });
   }
@@ -579,6 +593,7 @@
     if (opt.fromSnapshot) {
       state.source = SOURCE_NAME;
       state.updatedAt = opt.snapshotAt || state.updatedAt;
+      state.channel = '内置快照 ' + (opt.snapshotAt || '');
     }
 
     D.meta.dataMode = 'live';

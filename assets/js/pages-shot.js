@@ -180,7 +180,12 @@
 
   /* ------------------------------------------------------------------ 页头 */
   function head() {
-    var opts = state.dates.map(function (d) {
+    /*  skeletons 用当天日期（state.date），但日期下拉以前只来自 shots.json 的历史日期，
+       于是「今天」不在选项里，浏览器默认选中第一个（上次识读的那天），
+       出现「下拉 12-13，表格却是 12-16」的错位。把当前日期补进列表即可。 */
+    var dates = state.dates.slice();
+    if (state.date && dates.indexOf(state.date) < 0) dates.unshift(state.date);
+    var opts = dates.map(function (d) {
       return '<option value="' + U.esc(d) + '"' + (d === state.date ? ' selected' : '') + '>' + U.esc(d) + '</option>';
     }).join('');
     return '<div class="pagehead"><div class="wrap">' +
@@ -195,7 +200,11 @@
       '<select class="shot-sel" id="shot-date">' + (opts || '<option value="">（暂无清单）</option>') + '</select>' +
       batchSel() +
       '<button class="btn-ghost" data-shot-reload>刷新清单</button>' +
-      '<span class="tiny muted">数据文件 <code>api/inbox/shot-' + U.esc(state.date || 'YYYY-MM-DD') + '.json</code></span>' +
+      '<span class="tiny muted">数据文件 <code>' +
+        (state.date && !S.hasLocal(state.date)
+          ? '官方赛程骨架（尚无 shot-' + U.esc(state.date) + '.json）'
+          : 'api/inbox/shot-' + U.esc(state.date || 'YYYY-MM-DD') + '.json') +
+        '</code></span>' +
       '</div>';
   }
 

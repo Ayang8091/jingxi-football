@@ -36,6 +36,18 @@ var ALLOW = (process.env.JX_ALLOW_ORIGINS ||
 var MAX_BODY = 8 * 1024 * 1024;
 var RL_WINDOW = 10 * 60 * 1000, RL_MAX = 80;
 
+/* 官方接口的「第一方实时中继」。
+   背景：App 里的页面是 file://，只能靠外网直连官方接口；手机上这条链路
+   经常被 DNS / 运营商 / 公共 CORS 中继拦掉，结果只能展示几小时前的快照，
+   和网页端对不上。云端服务（net.js 里 App 本来就能取到 api/*.json 的那个域名）
+   在服务端代取一次，App 就有一条稳定、同源、不受浏览器 CORS 影响的实时通道。 */
+var LIVE_API = 'https://webapi.sporttery.cn/gateway/jc/football/getMatchCalculatorV1.qry' +
+  '?poolCode=hhad,had,ttg,crs,hafu&channel=c';
+var LIVE_TTL = 45 * 1000;
+var LIVE_MAX_STALE = 10 * 60 * 1000;
+var liveCache = { at: 0, text: '' };
+var livePending = null;
+
 var MIME = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
@@ -109,6 +121,67 @@ function send(res, code, obj) {
     'Cache-Control': 'no-store'
   });
   res.end(body);
+}
+
+/* 官方数据实时中继：GET /api/live.json
+   返回体就是官方接口的原始 JSON（{success, value}），前端 parsePayload 可直接吃。
+   ⚠ 官方接口偶尔要 10~20 秒才吐完，浏览器侧的 net.js 又有 6 秒超时，所以这里
+   采用 stale-while-revalidate：启动即预热，之后每 60 秒后台续杯；用户请求永远
+   先拿刚缓存的结果（最多 45 秒旧），同时后台刷新。这样 App 点「数据更新」
+   是秒回，而不是盯着转圈等官方接口。 */
+function warmLive(done) {
+  if (livePending) { if (done) livePending.push(done); return; }
+  var cbs = done ? [done] : [];
+  livePending = cbs;
+  var settled = false;
+  function settle(text, err) {
+    if (settled) return;
+    settled = true;
+    var list = livePending || [];
+    livePending = null;
+    list.forEach(function (f) { try { f(text, err); } catch (e) { } });
+  }
+  var r = https.get(LIVE_API, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (compatible; JINGXI/1.1; +live-relay)',
+      'Referer': 'https://www.sporttery.cn/'
+    },
+    timeout: 18000
+  }, function (up) {
+    var chunks = [], size = 0;
+    up.on('data', function (c) { size += c.length; if (size <= 4 * 1024 * 1024) chunks.push(c); });
+    up.on('end', function () {
+      var text = Buffer.concat(chunks).toString('utf8');
+      try {
+        var j = JSON.parse(text);
+        if (!j || j.success !== true || !j.value) throw new Error('bad payload');
+        liveCache = { at: Date.now(), text: text };
+        settle(text, null);
+      } catch (e) {
+        settle(liveCache.text || null, new Error('upstream_bad'));
+      }
+    });
+  });
+  r.on('timeout', function () { r.destroy(new Error('upstream_timeout')); });
+  r.on('error', function (e) { settle(liveCache.text || null, e); });
+}
+
+function serveLive(req, res) {
+  cors(req, res);
+  function raw(code, text) {
+    res.writeHead(code, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'
+    });
+    res.end(text);
+  }
+  var age = liveCache.text ? Date.now() - liveCache.at : Infinity;
+  if (age < LIVE_TTL) { raw(200, liveCache.text); return; }        /* 新鲜：直接给 */
+  if (age < LIVE_MAX_STALE) { warmLive(); raw(200, liveCache.text); return; }  /* 稍旧：先给再后台续 */
+  warmLive(function (text) {                                       /* 没缓存/太旧：等一次 */
+    if (text) raw(200, text);
+    else send(res, 502, { error: { code: 'upstream_unreachable', message: '官方接口暂时不可达' } });
+  });
 }
 
 /* -------------------------------------------------- 上游（云 LLM 网关） */
@@ -203,6 +276,10 @@ var server = http.createServer(function (req, res) {
     return;
   }
 
+  /* 实时中继：服务端代取官方接口。放在静态文件之前，
+     这样 App / 网页都能从同一个能取到 api/*.json 的域名拿到当日最新数据。 */
+  if (pathname === '/api/live.json' && req.method === 'GET') { serveLive(req, res); return; }
+
   /* 只接管「识读接口」；api/*.json 这些数据文件照旧按静态文件发出去，
      这样 App / 网页都能把这里当成 GitHub 仓库的镜像来取数 */
   if (pathname.indexOf('/api/llm/') === 0 || pathname === '/api/health') {
@@ -268,4 +345,8 @@ function upstreamBuffer(method, pathAndQuery, cb) {
 
 server.listen(PORT, '0.0.0.0', function () {
   console.log('jingxi cloud api on :' + PORT + '  upstream=' + UPSTREAM);
+  /* 实时中继预热：进程一起来就去官方接口取一次，用户第一次点更新就是秒回 */
+  warmLive();
+  var keep = setInterval(function () { if (!livePending) warmLive(); }, 60 * 1000);
+  if (keep.unref) keep.unref();
 });

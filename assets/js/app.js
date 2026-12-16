@@ -133,8 +133,9 @@
       txt.textContent = st.progress || '正在更新数据…';
       meta.textContent = '';
     } else if (st.mode === 'live') {
-      txt.textContent = '实时数据 · ' + srcName();
-      meta.textContent = '更新 ' + (st.fetchedAt || st.updatedAt || '—') + ' · 可分析 ' + st.count + ' 场';
+      txt.textContent = '实时数据 · ' + srcName() + (st.channel ? '（' + st.channel + '）' : '');
+      meta.textContent = '更新 ' + (st.fetchedAt || st.updatedAt || '—') +
+        (st.remoteUpdate ? ' · 官方 ' + st.remoteUpdate : '') + ' · 可分析 ' + st.count + ' 场';
     } else {
       txt.textContent = '演示数据';
       meta.textContent = st.source === '本地缓存快照（官方接口历史数据）'
