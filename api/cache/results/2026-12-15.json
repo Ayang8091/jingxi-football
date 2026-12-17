@@ -1,0 +1,43 @@
+{
+ "_note": "中国体彩网官方开奖结果（getFixedBonusV1.qry），由 tools/fetch-results.js 抓取。",
+ "businessDate": "2026-12-15",
+ "fetchedAt": "2026-12-16T03:03:41.390Z",
+ "source": "webapi.sporttery.cn/gateway/uniform/football/getFixedBonusV1.qry",
+ "matchCount": 1,
+ "emptyCount": 0,
+ "failCount": 0,
+ "results": {
+  "2043487": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(-1)负",
+    "odds": "1.54",
+    "goalLine": "-1"
+   },
+   "hafu": {
+    "combination": "A:A",
+    "combinationDesc": "负负",
+    "odds": "4.40",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "0:1",
+    "combinationDesc": "0:1",
+    "odds": "12.50",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "1",
+    "combinationDesc": "1",
+    "odds": "6.60",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "2.73",
+    "goalLine": ""
+   }
+  }
+ }
+}

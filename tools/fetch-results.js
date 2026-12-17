@@ -17,8 +17,8 @@
      HAFU 半全场        combination: "H:D" 等（半场:全场 H/D/A）
 
    用法：
-     node tools/fetch-results.js --date 2026-09-29
-     node tools/fetch-results.js --date 2026-09-29 --force
+     node tools/fetch-results.js --date 2026-09-29          # 增量：已有结果保留，只补抓缺失场次
+     node tools/fetch-results.js --date 2026-09-29 --force  # 全量重抓
    ========================================================================== */
 'use strict';
 var fs = require('fs');
@@ -70,12 +70,18 @@ async function main() {
   if (!fs.existsSync(lockFile)) { console.error('缺少锁定文件:', lockFile, '先跑 lock-predictions.js'); process.exit(1); }
   var lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
   var outFile = path.join(RESULT_DIR, onlyDate + '.json');
-  if (fs.existsSync(outFile) && !force) { console.log('结果已存在:', outFile, '（用 --force 重抓）'); return; }
+  /* 增量模式（默认）：已有结果原样保留，只补抓「锁定里有、结果里没有」的场次
+     （锁定批次可能在当天晚些时候追加场次，或上次抓取时官方尚未开奖）；--force 全量重抓 */
+  var prev = null;
+  if (fs.existsSync(outFile) && !force) {
+    try { prev = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch (e) { prev = null; }
+  }
 
-  var results = {};
-  var ok = 0, empty = 0, fail = 0;
+  var results = (prev && prev.results) || {};
+  var ok = 0, empty = 0, fail = 0, kept = 0;
   for (var i = 0; i < lock.matches.length; i++) {
     var m = lock.matches[i];
+    if (prev && results[m.matchId] && Object.keys(results[m.matchId]).length) { kept++; continue; }
     try {
       var list = await fetchOne(m.matchId);
       var norm = normalizeResults(list);
@@ -86,16 +92,20 @@ async function main() {
     }
     await sleep(120);                          // 轻度限速，避免被 WAF 拦
   }
+  if (prev && kept === lock.matches.length && !force) {
+    console.log('结果已齐全:', outFile, '（' + kept + ' 场，无新增需补抓）');
+    return;
+  }
   fs.mkdirSync(RESULT_DIR, { recursive: true });
   var doc = {
     _note: '中国体彩网官方开奖结果（getFixedBonusV1.qry），由 tools/fetch-results.js 抓取。',
     businessDate: onlyDate,
     fetchedAt: new Date().toISOString(),
     source: 'webapi.sporttery.cn/gateway/uniform/football/getFixedBonusV1.qry',
-    matchCount: ok, emptyCount: empty, failCount: fail,
+    matchCount: Object.keys(results).length, emptyCount: empty, failCount: fail,
     results: results
   };
   fs.writeFileSync(outFile, JSON.stringify(doc, null, 1));
-  console.log('\n完成:', onlyDate, '有结果', ok, '场 / 暂无', empty, '场 / 失败', fail, '场 →', outFile);
+  console.log('\n完成:', onlyDate, '有结果', doc.matchCount, '场（本次新增', ok, ' / 沿用', kept, '）/ 暂无', empty, '场 / 失败', fail, '场 →', outFile);
 }
 main().catch(function (e) { console.error('FATAL', e); process.exit(1); });

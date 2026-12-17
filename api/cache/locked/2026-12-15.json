@@ -1,0 +1,86 @@
+{
+ "_note": "赛前锁定的推荐快照，未经修改。赛后由 fetch-results.js + verify-accuracy.js 判定命中。",
+ "businessDate": "2026-12-15",
+ "lockedAt": "2026-12-15T03:02:03.479Z",
+ "source": "api/snapshot.json (中国体彩网官方接口)",
+ "matchCount": 1,
+ "matches": [
+  {
+   "matchId": 2043487,
+   "matchNum": "周二001",
+   "businessDate": "2026-12-15",
+   "matchDate": "2026-12-15",
+   "kickoff": "2026-12-15 16:30",
+   "league": "澳超",
+   "home": "阿德莱德联",
+   "away": "布里斯班狮吼",
+   "homeShort": "阿德莱德",
+   "awayShort": "布里斯班",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.96,
+     "p": 0.4501,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.61,
+     "p": 0.5499,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.7,
+     "p": 0.2206,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.25,
+     "p": 0.2057,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 3.25,
+     "p": 0.2455,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 4.8,
+     "p": 0.1662,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7.25,
+     "p": 0.1049,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 7,
+     "p": 0.0901,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 9.55,
+     "p": 0.0737,
+     "basis": "model"
+    }
+   ]
+  }
+ ]
+}

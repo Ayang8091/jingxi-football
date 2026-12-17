@@ -102,6 +102,7 @@ function main() {
     matches.push({
       matchId: m.matchId, matchNum: m.matchNum, businessDate: date,
       home: m.home, away: m.away, league: m.league,
+      appended: m.appended ? true : undefined,
       had: r.had ? r.had.combination : null,
       hhad: r.hhad ? r.hhad.combination : null,
       ttg: r.ttg ? r.ttg.combination : null,
@@ -124,6 +125,14 @@ function main() {
     byPlay: byPlay,
     matches: matches
   };
+  /* 结果无实质变化（如傍晚补锁轮次无新增）时不重写，避免只有 computedAt 变化的无意义 diff */
+  var prevDoc = null;
+  if (fs.existsSync(OUT)) { try { prevDoc = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { prevDoc = null; } }
+  function sig(d) { return JSON.stringify({ b: d.businessDate, m: d.matchCount, h: d.hit, t: d.total, by: d.byPlay, rows: d.matches }); }
+  if (prevDoc && sig(prevDoc) === sig(doc)) {
+    console.log('✓ 真实准确率', date, '无变化:', totalHit + '/' + totalN, '（跳过重写）→', OUT);
+    return;
+  }
   fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
   console.log('✓ 真实准确率', date, ':', totalHit + '/' + totalN,
     '=', doc.rate === null ? '—' : (doc.rate * 100).toFixed(1) + '%', '→', OUT);
