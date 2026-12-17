@@ -28,3 +28,6 @@ android/keystore/
 *.jks
 android/build-error.md
 android/app/src/main/assets/web/
+
+# 赛前快照存档（本地补录依据，仅本机保留 14 天）
+.snapshots/

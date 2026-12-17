@@ -74,6 +74,10 @@ function main() {
   function argOf(f) { var i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; }
   var date = argOf('--date');
   if (!date) { console.error('需 --date <业务日>'); process.exit(1); }
+  /* --out：历史日期补录重算时写到独立文件，避免覆盖「昨日」公示的 api/accuracy.json */
+  var outArg = argOf('--out');
+  var outPath = outArg ? (path.isAbsolute(outArg) ? outArg : path.join(ROOT, outArg)) : OUT;
+  if (outArg) fs.mkdirSync(path.dirname(outPath), { recursive: true });
   var lockFile = path.join(LOCK_DIR, date + '.json');
   var resultFile = path.join(RESULT_DIR, date + '.json');
   if (!fs.existsSync(lockFile)) { console.error('缺少锁定文件:', lockFile); process.exit(1); }
@@ -127,15 +131,15 @@ function main() {
   };
   /* 结果无实质变化（如傍晚补锁轮次无新增）时不重写，避免只有 computedAt 变化的无意义 diff */
   var prevDoc = null;
-  if (fs.existsSync(OUT)) { try { prevDoc = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (e) { prevDoc = null; } }
+  if (fs.existsSync(outPath)) { try { prevDoc = JSON.parse(fs.readFileSync(outPath, 'utf8')); } catch (e) { prevDoc = null; } }
   function sig(d) { return JSON.stringify({ b: d.businessDate, m: d.matchCount, h: d.hit, t: d.total, by: d.byPlay, rows: d.matches }); }
   if (prevDoc && sig(prevDoc) === sig(doc)) {
-    console.log('✓ 真实准确率', date, '无变化:', totalHit + '/' + totalN, '（跳过重写）→', OUT);
+    console.log('✓ 真实准确率', date, '无变化:', totalHit + '/' + totalN, '（跳过重写）→', outPath);
     return;
   }
-  fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
+  fs.writeFileSync(outPath, JSON.stringify(doc, null, 1));
   console.log('✓ 真实准确率', date, ':', totalHit + '/' + totalN,
-    '=', doc.rate === null ? '—' : (doc.rate * 100).toFixed(1) + '%', '→', OUT);
+    '=', doc.rate === null ? '—' : (doc.rate * 100).toFixed(1) + '%', '→', outPath);
   Object.keys(byPlay).forEach(function (p) {
     var b = byPlay[p];
     console.log('   ', p, b.hit + '/' + b.total, '(' + (100 * b.hit / b.total).toFixed(1) + '%)');

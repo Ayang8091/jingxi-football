@@ -115,6 +115,18 @@ var resultsVerdict = null;
     ' · ' + doc.rowCount + ' 场 · 匹配 ' + doc.matchedCount);
 })();
 
+/* 7. 锁定核对（官方按日赛果全集 vs 锁定批次，audit-backfill 产出） */
+(function () {
+  var a = readJson(path.join(API, 'lock-audit.json'));
+  var rec = a && a.dates && a.dates[EXPECTED];
+  if (!rec) return push('audit', '锁定核对', null, EXPECTED, '尚未核对（audit-backfill 未跑）');
+  if (!rec.officialCount) return push('audit', '锁定核对', null, EXPECTED, '官方赛果尚未公布，待核对');
+  var detail = '官方 ' + rec.officialCount + ' 场 · 已锁 ' + rec.lockedAfter + ' 场' +
+    (rec.backfilled ? ' · 补录 ' + rec.backfilled + ' 场' : '') +
+    (rec.unrecoverable ? ' · 无法补录 ' + rec.unrecoverable + ' 场' : '');
+  push('audit', '锁定核对', rec.unrecoverable ? false : true, EXPECTED, detail);
+})();
+
 /* 6. 串关复盘（有快照才校验） */
 (function () {
   var snapF = path.join(API, 'cache', 'sim-snapshots', EXPECTED + '.json');

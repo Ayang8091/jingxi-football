@@ -3,7 +3,7 @@
  "businessDate": "2026-12-14",
  "lockedAt": "2026-12-14T03:03:04.632Z",
  "source": "api/snapshot.json (中国体彩网官方接口)",
- "matchCount": 5,
+ "matchCount": 6,
  "matches": [
   {
    "matchId": 2043444,
@@ -389,6 +389,102 @@
      "basis": "model"
     }
    ]
+  },
+  {
+   "matchId": 2043443,
+   "matchNum": "周一001",
+   "businessDate": "2026-12-14",
+   "matchDate": "2026-12-15",
+   "kickoff": "2026-12-15 00:00",
+   "league": "荷乙",
+   "home": "福伦丹",
+   "away": "埃因霍温FC",
+   "homeShort": "福伦丹",
+   "awayShort": "埃因FC",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.52,
+     "p": 0.5711,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 2.1,
+     "p": 0.4289,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "4球",
+     "sp": 4.1,
+     "p": 0.1953,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 4.1,
+     "p": 0.1926,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.15,
+     "p": 0.3709,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 5.1,
+     "p": 0.1563,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 8.25,
+     "p": 0.084,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 10.5,
+     "p": 0.0718,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "3:1",
+     "sp": 10,
+     "p": 0.0695,
+     "basis": "model"
+    }
+   ],
+   "lockedAt": "2026-12-17T06:28:31.722Z",
+   "appended": true,
+   "backfilled": true,
+   "backfillSource": "oddsHistory",
+   "oddsAt": "2026-12-14 15:08:47"
+  }
+ ],
+ "updatedAt": "2026-12-17T06:28:31.722Z",
+ "appendLog": [
+  {
+   "at": "2026-12-17T06:28:31.722Z",
+   "added": [
+    2043443
+   ],
+   "addedNums": [
+    "周一001"
+   ],
+   "reason": "audit-backfill",
+   "source": "oddsHistory"
   }
  ]
 }

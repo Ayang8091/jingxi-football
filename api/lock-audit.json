@@ -1,0 +1,94 @@
+{
+ "_note": "锁定批次官方核对记录：由 tools/audit-backfill.js 生成，官方赛果全集 vs 赛前锁定批次，漏锁场次的补录与无法补录清单。",
+ "updatedAt": "2026-12-17T06:29:13.574Z",
+ "dates": {
+  "2026-12-15": {
+   "businessDate": "2026-12-15",
+   "checkedAt": "2026-12-17T06:28:18.288Z",
+   "officialCount": 1,
+   "lockedBefore": 1,
+   "lockedAfter": 1,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-16": {
+   "businessDate": "2026-12-16",
+   "checkedAt": "2026-12-17T06:28:19.850Z",
+   "officialCount": 7,
+   "lockedBefore": 7,
+   "lockedAfter": 7,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-14": {
+   "businessDate": "2026-12-14",
+   "checkedAt": "2026-12-17T06:28:31.722Z",
+   "officialCount": 6,
+   "lockedBefore": 5,
+   "lockedAfter": 6,
+   "status": "backfilled",
+   "missing": [
+    {
+     "matchId": 2043443,
+     "matchNum": "周一001",
+     "matchDate": "2026-12-15",
+     "league": "荷乙",
+     "home": "福伦丹",
+     "away": "埃因FC",
+     "status": "backfilled",
+     "source": "oddsHistory",
+     "oddsAt": "2026-12-14 15:08:47"
+    }
+   ],
+   "backfilled": 1,
+   "unrecoverable": 0
+  },
+  "2026-12-11": {
+   "businessDate": "2026-12-11",
+   "checkedAt": "2026-12-17T06:29:08.436Z",
+   "officialCount": 8,
+   "lockedBefore": 8,
+   "lockedAfter": 8,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-12": {
+   "businessDate": "2026-12-12",
+   "checkedAt": "2026-12-17T06:29:09.826Z",
+   "officialCount": 20,
+   "lockedBefore": 20,
+   "lockedAfter": 20,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-13": {
+   "businessDate": "2026-12-13",
+   "checkedAt": "2026-12-17T06:29:10.475Z",
+   "officialCount": 20,
+   "lockedBefore": 20,
+   "lockedAfter": 20,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-17": {
+   "businessDate": "2026-12-17",
+   "checkedAt": "2026-12-17T06:29:13.574Z",
+   "officialCount": 0,
+   "lockedCount": 8,
+   "status": "no-official-data",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  }
+ }
+}

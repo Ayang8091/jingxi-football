@@ -28,12 +28,30 @@ function stamp(d) {
     p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
 }
 
-function countMatches(payload) {
-  var n = 0;
+function countMatches(payload) {  var n = 0;
   ((payload.value && payload.value.matchInfoList) || []).forEach(function (day) {
     (day.subMatchList || []).forEach(function (m) { if (!m.isHide) n++; });
   });
   return n;
+}
+
+/* 赛前快照存档（本地 .snapshots/，不入库）：每次成功抓取留一份时间戳副本，
+   供 tools/audit-backfill.js 在发现漏锁时用「当时真实的官方赛前盘口」补录。保留 14 天。 */
+var ARCHIVE = path.join(__dirname, '..', '.snapshots');
+var KEEP_DAYS = 14;
+function archive(doc) {
+  try {
+    var parts = String(doc.fetchedAt || stamp()).split(' ');
+    var day = parts[0], hms = String(parts[1] || '00:00:00').replace(/:/g, '');
+    var dir = path.join(ARCHIVE, day);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, hms + '.json'), JSON.stringify(doc));
+    fs.readdirSync(ARCHIVE).forEach(function (d) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var ts = Date.parse(d + 'T00:00:00+08:00');
+      if (!isNaN(ts) && Date.now() - ts > KEEP_DAYS * 86400000) fs.rmSync(path.join(ARCHIVE, d), { recursive: true, force: true });
+    });
+  } catch (e) { console.log('快照存档失败（不影响主流程）:', e.message); }
 }
 
 function check() {
@@ -80,6 +98,7 @@ function run() {
       };
       fs.writeFileSync(OUT, JSON.stringify(doc));
       console.log('快照已写入:', OUT);
+      archive(doc);
       console.log('可分析场次:', n, '· 数据时间:', doc.remoteUpdate, '· 文件大小:', (fs.statSync(OUT).size / 1024).toFixed(1) + ' KB');
     }).catch(function (err) {
       if (tries < 3) {
