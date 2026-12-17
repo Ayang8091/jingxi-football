@@ -1,6 +1,6 @@
 {
  "_note": "云端流水线健康状态：由 tools/health-check.js 在 GitHub Actions 每日运行后生成，供前端显示数据新鲜度与失败原因。",
- "generatedAt": "2026-12-17T06:29:27.538Z",
+ "generatedAt": "2026-12-17T06:36:09.824Z",
  "expectedDate": "2026-12-16",
  "todayDate": "2026-12-17",
  "status": "ok",
@@ -12,7 +12,7 @@
    "label": "官方赛程快照",
    "ok": true,
    "date": "2026-12-17",
-   "detail": "16 场 · 0.3 小时前"
+   "detail": "16 场 · 0.0 小时前"
   },
   {
    "k": "locked",
@@ -54,7 +54,7 @@
    "label": "串关复盘",
    "ok": true,
    "date": "2026-12-16",
-   "detail": "379/5188"
+   "detail": "475/5821"
   }
  ]
 }
