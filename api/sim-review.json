@@ -2,7 +2,7 @@
  "_note": "串关模拟赛后复盘：赛前快照注集（= 页面展示的前 15 注，显示多少就快照多少）vs 今日预测页「昨日」已判定命中（api/accuracy.json），腿任一命中即中、整注全中才中；逐注明细 paramDetails 供前端按参数过滤展示。",
  "businessDate": "2026-12-16",
  "accuracyDate": "2026-12-16",
- "computedAt": "2026-12-17T06:36:09.746Z",
+ "computedAt": "2026-12-17T09:01:08.086Z",
  "snapshottedAt": "2026-12-17T04:43:16.334Z",
  "resultFetchedAt": "2026-12-17T06:10:59.813Z",
  "snapshotParamSets": 1344,
