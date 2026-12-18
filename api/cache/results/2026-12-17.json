@@ -1,0 +1,10 @@
+{
+ "_note": "中国体彩网官方开奖结果（getFixedBonusV1.qry），由 tools/fetch-results.js 抓取。",
+ "businessDate": "2026-12-17",
+ "fetchedAt": "2026-12-18T08:59:56.186Z",
+ "source": "webapi.sporttery.cn/gateway/uniform/football/getFixedBonusV1.qry",
+ "matchCount": 0,
+ "emptyCount": 0,
+ "failCount": 8,
+ "results": {}
+}

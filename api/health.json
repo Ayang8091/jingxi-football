@@ -1,39 +1,43 @@
 {
  "_note": "云端流水线健康状态：由 tools/health-check.js 在 GitHub Actions 每日运行后生成，供前端显示数据新鲜度与失败原因。",
- "generatedAt": "2026-12-17T09:01:08.191Z",
- "expectedDate": "2026-12-16",
- "todayDate": "2026-12-17",
- "status": "ok",
- "failedKeys": [],
- "failedLabels": [],
+ "generatedAt": "2026-12-18T08:59:56.473Z",
+ "expectedDate": "2026-12-17",
+ "todayDate": "2026-12-18",
+ "status": "broken",
+ "failedKeys": [
+  "results"
+ ],
+ "failedLabels": [
+  "昨日开奖抓取"
+ ],
  "checks": [
   {
    "k": "snapshot",
    "label": "官方赛程快照",
    "ok": true,
    "date": "2026-12-17",
-   "detail": "16 场 · 2.4 小时前"
+   "detail": "16 场 · 26.4 小时前"
   },
   {
    "k": "locked",
    "label": "今日赛前锁定",
    "ok": true,
-   "date": "2026-12-17",
+   "date": "2026-12-18",
    "detail": "8 场已锁定"
   },
   {
    "k": "results",
    "label": "昨日开奖抓取",
-   "ok": true,
-   "date": "2026-12-16",
-   "detail": "7 场有果 / 0 场未开 / 0 场失败"
+   "ok": false,
+   "date": "2026-12-17",
+   "detail": "全部抓取失败（8 场），疑境外 IP 被拦截"
   },
   {
    "k": "accuracy",
    "label": "真实准确率",
-   "ok": true,
-   "date": "2026-12-16",
-   "detail": "16/61（26.2%）"
+   "ok": null,
+   "date": "2026-12-17",
+   "detail": "昨日无赛果，沿用历史批次"
   },
   {
    "k": "shot",
@@ -45,16 +49,16 @@
   {
    "k": "audit",
    "label": "锁定核对",
-   "ok": true,
-   "date": "2026-12-16",
-   "detail": "官方 7 场 · 已锁 7 场"
+   "ok": null,
+   "date": "2026-12-17",
+   "detail": "官方赛果尚未公布，待核对"
   },
   {
    "k": "sim",
    "label": "串关复盘",
    "ok": true,
-   "date": "2026-12-16",
-   "detail": "475/5821"
+   "date": "2026-12-17",
+   "detail": "0/0"
   }
  ]
 }
