@@ -1,6 +1,6 @@
 {
  "_note": "锁定批次官方核对记录：由 tools/audit-backfill.js 生成，官方赛果全集 vs 赛前锁定批次，漏锁场次的补录与无法补录清单。",
- "updatedAt": "2026-12-17T06:36:09.578Z",
+ "updatedAt": "2026-12-19T05:39:38.434Z",
  "dates": {
   "2026-12-15": {
    "businessDate": "2026-12-15",
@@ -15,7 +15,7 @@
   },
   "2026-12-16": {
    "businessDate": "2026-12-16",
-   "checkedAt": "2026-12-17T06:36:09.578Z",
+   "checkedAt": "2026-12-17T09:03:54.875Z",
    "officialCount": 7,
    "lockedBefore": 7,
    "lockedAfter": 7,
@@ -82,11 +82,22 @@
   },
   "2026-12-17": {
    "businessDate": "2026-12-17",
-   "checkedAt": "2026-12-17T06:31:33.001Z",
-   "officialCount": 0,
-   "lockedBefore": null,
+   "checkedAt": "2026-12-18T10:10:16.036Z",
+   "officialCount": 8,
+   "lockedBefore": 8,
    "lockedAfter": 8,
-   "status": "no-official-data",
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-18": {
+   "businessDate": "2026-12-18",
+   "checkedAt": "2026-12-19T05:39:38.434Z",
+   "officialCount": 8,
+   "lockedBefore": 8,
+   "lockedAfter": 8,
+   "status": "ok",
    "missing": [],
    "backfilled": 0,
    "unrecoverable": 0

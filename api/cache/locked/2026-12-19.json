@@ -1,0 +1,1488 @@
+{
+ "_note": "赛前锁定的推荐快照，未经修改。赛后由 fetch-results.js + verify-accuracy.js 判定命中。",
+ "businessDate": "2026-12-19",
+ "lockedAt": "2026-12-18T13:08:36.916Z",
+ "source": "api/snapshot.json (中国体彩网官方接口)",
+ "matchCount": 19,
+ "matches": [
+  {
+   "matchId": 2043561,
+   "matchNum": "周六001",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 13:00",
+   "league": "日职",
+   "home": "水户蜀葵",
+   "away": "东京FC",
+   "homeShort": "水户蜀葵",
+   "awayShort": "东京FC",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.27,
+     "p": 0.6874,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 2.08,
+     "p": 0.4402,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.3,
+     "p": 0.2508,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.4,
+     "p": 0.2204,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 1.82,
+     "p": 0.4379,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 3.6,
+     "p": 0.2214,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "0:2",
+     "sp": 5.25,
+     "p": 0.1386,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 5.5,
+     "p": 0.131,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7.75,
+     "p": 0.0971,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043562,
+   "matchNum": "周六002",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 13:30",
+   "league": "日职",
+   "home": "长崎航海",
+   "away": "浦和红钻",
+   "homeShort": "长崎航海",
+   "awayShort": "浦和红钻",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.59,
+     "p": 0.5503,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 2,
+     "p": 0.4497,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.75,
+     "p": 0.2295,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.35,
+     "p": 0.224,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 2.45,
+     "p": 0.3255,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.2,
+     "p": 0.1898,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 6.6,
+     "p": 0.1104,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 6,
+     "p": 0.0987,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:2",
+     "sp": 9,
+     "p": 0.0886,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043563,
+   "matchNum": "周六003",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 14:00",
+   "league": "日职",
+   "home": "神户胜利船",
+   "away": "横滨水手",
+   "homeShort": "神户胜利",
+   "awayShort": "横滨水手",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.81,
+     "p": 0.4858,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.74,
+     "p": 0.5142,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.6,
+     "p": 0.2338,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.4,
+     "p": 0.224,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.9,
+     "p": 0.275,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.6,
+     "p": 0.1734,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 6,
+     "p": 0.117,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.25,
+     "p": 0.0955,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 8.25,
+     "p": 0.083,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043564,
+   "matchNum": "周六004",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 15:00",
+   "league": "日职",
+   "home": "川崎前锋",
+   "away": "柏太阳神",
+   "homeShort": "川崎前锋",
+   "awayShort": "柏太阳神",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.01,
+     "p": 0.4377,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.58,
+     "p": 0.5623,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.4,
+     "p": 0.2216,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.1,
+     "p": 0.2098,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.2,
+     "p": 0.249,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4.6,
+     "p": 0.1732,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7,
+     "p": 0.1073,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7,
+     "p": 0.0895,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 9,
+     "p": 0.0755,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043565,
+   "matchNum": "周六005",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 16:40",
+   "league": "澳超",
+   "home": "墨尔本城",
+   "away": "墨尔本胜利",
+   "homeShort": "墨尔本城",
+   "awayShort": "墨胜利",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.3,
+     "p": 0.3865,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.45,
+     "p": 0.6135,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.5,
+     "p": 0.2485,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.65,
+     "p": 0.2218,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.95,
+     "p": 0.2019,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4.5,
+     "p": 0.1772,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.7,
+     "p": 0.1278,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7.5,
+     "p": 0.0859,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 8.25,
+     "p": 0.0828,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043566,
+   "matchNum": "周六006",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 20:30",
+   "league": "英超",
+   "home": "布伦特福德",
+   "away": "纽卡斯尔联",
+   "homeShort": "布伦特",
+   "awayShort": "纽卡斯尔",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.75,
+     "p": 0.5038,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.8,
+     "p": 0.4962,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.5,
+     "p": 0.2231,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4,
+     "p": 0.2182,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.75,
+     "p": 0.2899,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.75,
+     "p": 0.1678,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7,
+     "p": 0.1087,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.75,
+     "p": 0.0957,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 9.5,
+     "p": 0.0742,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043568,
+   "matchNum": "周六008",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 21:00",
+   "league": "西甲",
+   "home": "塞维利亚",
+   "away": "桑坦德竞技",
+   "homeShort": "塞维利亚",
+   "awayShort": "桑坦德",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.38,
+     "p": 0.6346,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 2.18,
+     "p": 0.4172,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.5,
+     "p": 0.217,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.6,
+     "p": 0.1931,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.05,
+     "p": 0.3895,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.3,
+     "p": 0.1857,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.9,
+     "p": 0.0964,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 8.75,
+     "p": 0.088,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 8.5,
+     "p": 0.0849,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043569,
+   "matchNum": "周六009",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 22:30",
+   "league": "德甲",
+   "home": "美因茨",
+   "away": "科隆",
+   "homeShort": "美因茨",
+   "awayShort": "科隆",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.68,
+     "p": 0.5234,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.87,
+     "p": 0.4766,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2224,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.1,
+     "p": 0.2139,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.65,
+     "p": 0.3007,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.75,
+     "p": 0.1678,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7,
+     "p": 0.1055,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.75,
+     "p": 0.0964,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 9.5,
+     "p": 0.0757,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043570,
+   "matchNum": "周六010",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 22:30",
+   "league": "德甲",
+   "home": "埃尔沃斯堡",
+   "away": "汉堡",
+   "homeShort": "埃沃斯堡",
+   "awayShort": "汉堡",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.64,
+     "p": 0.5351,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.92,
+     "p": 0.4649,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2209,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.25,
+     "p": 0.2068,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.65,
+     "p": 0.3007,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.75,
+     "p": 0.1678,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7.5,
+     "p": 0.1016,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.75,
+     "p": 0.0961,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 10,
+     "p": 0.0745,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043571,
+   "matchNum": "周六011",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 23:00",
+   "league": "英超",
+   "home": "伯恩茅斯",
+   "away": "考文垂",
+   "homeShort": "伯恩茅斯",
+   "awayShort": "考文垂",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.26,
+     "p": 0.6979,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.87,
+     "p": 0.4747,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2221,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.1,
+     "p": 0.2111,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 1.78,
+     "p": 0.4477,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 3.9,
+     "p": 0.2043,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 6.5,
+     "p": 0.1094,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.75,
+     "p": 0.096,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 7.5,
+     "p": 0.0878,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043572,
+   "matchNum": "周六012",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 23:00",
+   "league": "英超",
+   "home": "利兹联",
+   "away": "富勒姆",
+   "homeShort": "利兹联",
+   "awayShort": "富勒姆",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.65,
+     "p": 0.5338,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.93,
+     "p": 0.4662,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.15,
+     "p": 0.2601,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.6,
+     "p": 0.2165,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.65,
+     "p": 0.3007,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.1,
+     "p": 0.1944,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.8,
+     "p": 0.124,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 6,
+     "p": 0.1185,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 7,
+     "p": 0.1031,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043573,
+   "matchNum": "周六013",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 23:00",
+   "league": "英超",
+   "home": "曼彻斯特城",
+   "away": "赫尔城",
+   "homeShort": "曼城",
+   "awayShort": "赫尔城",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.12,
+     "p": 0.7806,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 2.1,
+     "p": 0.4198,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.6,
+     "p": 0.215,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "4球",
+     "sp": 4.2,
+     "p": 0.1897,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 1.45,
+     "p": 0.55,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4,
+     "p": 0.1994,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 6.25,
+     "p": 0.1108,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "3:0",
+     "sp": 7,
+     "p": 0.1015,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 7.5,
+     "p": 0.0866,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043574,
+   "matchNum": "周六014",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 23:30",
+   "league": "荷甲",
+   "home": "SBV精英",
+   "away": "阿尔克马尔",
+   "homeShort": "SBV精英",
+   "awayShort": "阿尔克马",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.54,
+     "p": 0.5674,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 2.07,
+     "p": 0.4326,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.4,
+     "p": 0.2226,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 4.25,
+     "p": 0.2143,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 2.26,
+     "p": 0.3529,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.3,
+     "p": 0.1855,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7.5,
+     "p": 0.1026,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 6.75,
+     "p": 0.0983,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:2",
+     "sp": 8.5,
+     "p": 0.084,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043575,
+   "matchNum": "周六015",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-20",
+   "kickoff": "2026-12-20 01:00",
+   "league": "意甲",
+   "home": "AC米兰",
+   "away": "科莫",
+   "homeShort": "AC米兰",
+   "awayShort": "科莫",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.37,
+     "p": 0.3721,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.41,
+     "p": 0.6279,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.7,
+     "p": 0.2397,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2235,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.8,
+     "p": 0.2099,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4,
+     "p": 0.1994,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 6,
+     "p": 0.1235,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7.25,
+     "p": 0.0843,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 7.75,
+     "p": 0.0834,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043576,
+   "matchNum": "周六016",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-20",
+   "kickoff": "2026-12-20 01:30",
+   "league": "英超",
+   "home": "利物浦",
+   "away": "托特纳姆热刺",
+   "homeShort": "利物浦",
+   "awayShort": "热刺",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.63,
+     "p": 0.5387,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.95,
+     "p": 0.4613,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.8,
+     "p": 0.2241,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.5,
+     "p": 0.2238,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.5,
+     "p": 0.3191,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.5,
+     "p": 0.1773,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 7,
+     "p": 0.1091,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.75,
+     "p": 0.098,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 8.5,
+     "p": 0.0835,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043577,
+   "matchNum": "周六017",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-20",
+   "kickoff": "2026-12-20 01:30",
+   "league": "德甲",
+   "home": "莱比锡红牛",
+   "away": "多特蒙德",
+   "homeShort": "莱红牛",
+   "awayShort": "多特蒙德",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.95,
+     "p": 0.4499,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.61,
+     "p": 0.5501,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.75,
+     "p": 0.2079,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "4球",
+     "sp": 4,
+     "p": 0.1934,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 3.25,
+     "p": 0.2454,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 4.5,
+     "p": 0.1773,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 8.5,
+     "p": 0.0884,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 8,
+     "p": 0.0839,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:2",
+     "sp": 9.5,
+     "p": 0.0715,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043578,
+   "matchNum": "周六018",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-20",
+   "kickoff": "2026-12-20 01:30",
+   "league": "西甲",
+   "home": "奥萨苏纳",
+   "away": "比利亚雷亚尔",
+   "homeShort": "奥萨苏纳",
+   "awayShort": "比利亚雷",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.97,
+     "p": 0.4477,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.61,
+     "p": 0.5523,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.55,
+     "p": 0.2396,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.4,
+     "p": 0.2235,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.4,
+     "p": 0.2346,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.95,
+     "p": 0.1611,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.75,
+     "p": 0.1217,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7,
+     "p": 0.0925,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 7.75,
+     "p": 0.0832,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043579,
+   "matchNum": "周六019",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-20",
+   "kickoff": "2026-12-20 03:45",
+   "league": "意甲",
+   "home": "罗马",
+   "away": "尤文图斯",
+   "homeShort": "罗马",
+   "awayShort": "尤文图斯",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.72,
+     "p": 0.5104,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.81,
+     "p": 0.4896,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.7,
+     "p": 0.2392,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2236,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.65,
+     "p": 0.3008,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.7,
+     "p": 0.1696,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 6.7,
+     "p": 0.1178,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.8,
+     "p": 0.0971,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 7,
+     "p": 0.0907,
+     "basis": "model"
+    }
+   ]
+  },
+  {
+   "matchId": 2043567,
+   "matchNum": "周六007",
+   "businessDate": "2026-12-19",
+   "matchDate": "2026-12-19",
+   "kickoff": "2026-12-19 20:30",
+   "league": "英冠",
+   "home": "伯明翰",
+   "away": "西汉姆联",
+   "homeShort": "伯明翰",
+   "awayShort": "西汉姆联",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.14,
+     "p": 0.4155,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.52,
+     "p": 0.5845,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.45,
+     "p": 0.2448,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2227,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.55,
+     "p": 0.2245,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4.5,
+     "p": 0.1771,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.9,
+     "p": 0.1254,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7,
+     "p": 0.0893,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 8.25,
+     "p": 0.0835,
+     "basis": "model"
+    }
+   ],
+   "lockedAt": "2026-12-19T03:18:09.283Z",
+   "appended": true
+  }
+ ],
+ "updatedAt": "2026-12-19T03:18:09.283Z",
+ "appendLog": [
+  {
+   "at": "2026-12-19T03:18:09.283Z",
+   "added": [
+    2043567
+   ],
+   "addedNums": [
+    "周六007"
+   ],
+   "reason": "late-open",
+   "snapshot": "2026-12-19 11:10:14"
+  }
+ ]
+}
