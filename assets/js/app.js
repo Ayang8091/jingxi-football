@@ -750,11 +750,18 @@
           var maxX = PAD + CARD_W - IN;
           g.items.forEach(function (p, ii) {
             if (x >= maxX - 30) return;
-            sf(14.5, 600); ink(EXC.ink);
-            var hitMark = (p.hit === true) ? ' ✓' : (p.hit === false ? ' ✗' : '');
-            var selS = fit(ctx, p.sel + hitMark, maxX - x - 90);
-            ctx.fillText(selS, x, ly + 18);
-            x += ctx.measureText(selS).width + 4;
+            sf(14.5, 600);
+            /* 导出图的命中色沿用网页：✓ 中=绿(--lose)，✗ 未中=红(--win)，方便和页面截图对照 */
+            var hitMark = (p.hit === true) ? '✓ 中' : (p.hit === false ? '✗ 未中' : '');
+            var markW = hitMark ? ctx.measureText(hitMark).width + 6 : 0;
+            var selS = fit(ctx, p.sel, maxX - x - 90 - markW);
+            ink(EXC.ink); ctx.fillText(selS, x, ly + 18);
+            x += ctx.measureText(selS).width + 2;
+            if (hitMark) {
+              ink(p.hit === true ? EXC.neg : EXC.pos);
+              ctx.fillText(hitMark, x, ly + 18);
+              x += markW;
+            }
             if (p.sp && x < maxX - 60) {
               var odS = '@' + U.odds(p.sp);
               ctx.fillText(odS, x, ly + 18);
