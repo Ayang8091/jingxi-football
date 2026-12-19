@@ -694,18 +694,34 @@
     });
   };
 
-  /* 启动：先用缓存/快照渲染，再静默校准 */
-  DS.init = function () {
+  /* 启动：先用缓存/快照渲染，再静默校准。
+     opt.skipRefresh：昨日复盘专用 —— 只用本机缓存 / 同源静态快照，绝不连官方接口。
+     复盘数据来自「赛前锁定的模拟快照 + 官方开奖」静态产物，不需要重新抓实时盘口。 */
+  DS.init = function (opt) {
     var D = global.JX_DATA;
     if (!D) return;
+    var skipRefresh = !!(opt && opt.skipRefresh);
     D.meta.demoUpdatedAt = D.meta.updatedAt;
     state.count = (D.matches || []).length;
 
     var c = loadCache();
-    if (c && Date.now() - c.t < CACHE_TTL) {
+    if (c && (skipRefresh || Date.now() - c.t < CACHE_TTL)) {
       state.progress = '加载本地缓存…';
       apply({ matches: c.matches, remoteUpdate: c.remoteUpdate }, { fromCache: true });
       state.progress = '';
+    }
+    if (skipRefresh) {
+      state.loading = false;
+      state.progress = '';
+      if (state.mode === 'live') return Promise.resolve({ ok: true, count: state.count, offline: true });
+      return fetchSnapshot().then(function (snap) {
+        apply({ matches: snap.matches, remoteUpdate: snap.remoteUpdate }, { fromSnapshot: true, snapshotAt: snap.snapshotAt });
+        emit();
+        return { ok: true, count: state.count, snapshotAt: snap.snapshotAt, offline: true };
+      }).catch(function () {
+        emit();
+        return { ok: true, count: state.count, offline: true };
+      });
     }
     /* 无论有无缓存，都尝试静默拉一次最新。
        刷新失败时，refresh 内部已按「内置快照 → 本地缓存 → 演示数据」兜底并打标；

@@ -1523,6 +1523,8 @@
         state.day = t.dataset.sday;
         U.$$('[data-sday]').forEach(function (b) { b.classList.toggle('on', b === t); });
         save(); renderSim();
+        /* 状态条随「复盘 / 实时」口径切换，避免复盘页仍显示连接官方接口 */
+        if (global.JX.renderStatus) global.JX.renderStatus();
       });
       U.on(document, 'click', '[data-scombo]', function (e, t) {
         state.combo = t.dataset.scombo;
@@ -1593,6 +1595,8 @@
   }
 
   JX.renderSim = renderSim;
+  /* 供启动器/状态条判断：昨日复盘只读赛前快照 + 官方开奖静态产物，不连官方接口 */
+  JX.simIsReview = function () { return state.day === 'review'; };
   JX.simExportPNG = exportPNG;
   /* 供测试/外部调用：直接返回当前结果的 PNG dataURL（无结果时返回 null） */
   JX.simExportDataURL = function () { return lastSim ? drawSimPNG(lastSim) : null; };

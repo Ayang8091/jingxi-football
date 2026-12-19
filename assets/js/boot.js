@@ -88,8 +88,10 @@
     });
 
     sig = signature();
-    /* DS.init 会先同步应用 localStorage 缓存（若有），再发起网络请求 */
-    DS.init().then(function () {
+    /* 昨日复盘只读赛前锁定快照 + 官方开奖静态产物：不连官方接口。
+       其它视图照旧先缓存后静默校准。 */
+    var reviewOnly = typeof global.JX.simIsReview === 'function' && global.JX.simIsReview();
+    DS.init(reviewOnly ? { skipRefresh: true } : {}).then(function () {
       var s2 = signature();
       if (s2 !== sig) {
         sig = s2;

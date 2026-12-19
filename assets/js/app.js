@@ -125,10 +125,19 @@
     if (!bar) return;
     var DSx = global.JX.DS;
     var st = DSx ? DSx.state() : { mode: 'demo', loading: false, count: 0, fetchedAt: '', remoteUpdate: '', error: '' };
+    var txt = U.byId('sb-txt'), meta = U.byId('sb-meta'), pill = U.byId('pill-mode');
+
+    /* 昨日复盘是静态快照口径：不连官方接口，状态条明确标注，避免误以为在更新 */
+    if (typeof global.JX.simIsReview === 'function' && global.JX.simIsReview()) {
+      bar.className = 'statusbar is-demo';
+      txt.textContent = '昨日复盘 · 快照数据（不联网）';
+      meta.textContent = '只读赛前锁定快照 + 官方开奖结果，不重新连接官方接口';
+      if (pill) { pill.textContent = '快照复盘'; pill.className = 'pill-live pill-demo'; }
+      paintMsg();
+      return;
+    }
 
     bar.className = 'statusbar' + (st.loading ? ' is-busy' : (st.mode === 'live' ? '' : ' is-demo'));
-
-    var txt = U.byId('sb-txt'), meta = U.byId('sb-meta'), pill = U.byId('pill-mode');
     if (st.loading) {
       txt.textContent = st.progress || '正在更新数据…';
       meta.textContent = '';
