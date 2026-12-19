@@ -1,7 +1,7 @@
 {
  "_note": "赛前锁定的推荐快照，未经修改。赛后由 fetch-results.js + verify-accuracy.js 判定命中。",
  "businessDate": "2026-12-18",
- "lockedAt": "2026-12-18T08:59:41.161Z",
+ "lockedAt": "2026-12-17T09:02:52.617Z",
  "source": "api/snapshot.json (中国体彩网官方接口)",
  "matchCount": 8,
  "matches": [
