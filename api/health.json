@@ -1,8 +1,8 @@
 {
  "_note": "云端流水线健康状态：由 tools/health-check.js 在 GitHub Actions 每日运行后生成，供前端显示数据新鲜度与失败原因。",
- "generatedAt": "2026-12-28T10:35:10.329Z",
- "expectedDate": "2026-12-27",
- "todayDate": "2026-12-28",
+ "generatedAt": "2026-12-29T10:15:17.524Z",
+ "expectedDate": "2026-12-28",
+ "todayDate": "2026-12-29",
  "status": "broken",
  "failedKeys": [
   "snapshot"
@@ -16,20 +16,20 @@
    "label": "官方赛程快照",
    "ok": false,
    "date": "2026-12-19",
-   "detail": "39 场 · 223.4 小时前"
+   "detail": "39 场 · 247.1 小时前"
   },
   {
    "k": "locked",
    "label": "今日赛前锁定",
    "ok": null,
-   "date": "2026-12-28",
+   "date": "2026-12-29",
    "detail": "今日赛程未发布或未锁定（软提示）"
   },
   {
    "k": "results",
    "label": "昨日开奖抓取",
    "ok": null,
-   "date": "2026-12-27",
+   "date": "2026-12-28",
    "detail": "昨日无锁定批次，跳过"
   },
   {
@@ -50,7 +50,7 @@
    "k": "audit",
    "label": "锁定核对",
    "ok": null,
-   "date": "2026-12-27",
+   "date": "2026-12-28",
    "detail": "尚未核对（audit-backfill 未跑）"
   },
   {
