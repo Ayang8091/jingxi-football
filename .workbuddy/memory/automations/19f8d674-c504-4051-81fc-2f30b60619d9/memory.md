@@ -88,3 +88,122 @@
 - STEP9 发布失败×2：均 SITES_UPLOAD_FAILED（第一次 CONNECT_TIMEOUT、第二次 HEADERS_TIMEOUT，retryable=true）。按规则重试 1 次后停止，未发布。
 - STEP10 线上 accuracy.json（带 sharecode）第二次 curl HTTP=200 但为 12-18 晚间旧版本（computedAt=2026-12-18T13:08Z、matchCount=1、hit4/9）；本地本轮 matchCount=7、computedAt=2026-12-19T03:21Z。businessDate 字符串同为 12-18 属巧合，发布未生效。
 - 待办：发布通道网络异常持续（12-17、12-19 均失败），下次运行需确认是否恢复；线上数据停留在 12-18 21:00 版本，本轮结果未同步。
+
+## 2026-12-20（北京时间）
+- 环境正常，TODAY=12-20 / YESTERDAY=12-19；官方快照成功，20 场可分析。
+- 今日模拟快照：12-20 1344 组/15 场腿池；12-21 1344 组/5 场腿池。今日锁定总 15 场，本次补锁 0。
+- 昨日核对无漏锁：官方 19 / 已锁 19 / 补录 0 / 无法补录 0。
+- 昨日赛果新增 19 场（19 有结果 / 0 暂无 / 0 失败）；真实准确率 44/171 = 25.7%；串关复盘 1370/8587 = 16.0%；截图投喂因 linked.json 缺失跳过。
+- 有实质新增（19 场赛果、accuracy/sim-review/审计记录更新），发布成功，沿用既有 shareLink。
+- 线上 accuracy.json HTTP 200，businessDate=2026-12-19，computedAt 与本地完全一致（44/171，19 场）→ 验证 PASS；发布通道已恢复。
+
+## 2026-12-21（北京时间）
+- 环境正常，TODAY=12-21 / YESTERDAY=12-20；官方快照成功 5 场（数据时间 12:29:38）。
+- STEP2 今日模拟快照 12-21 1344 组 / 5 场腿池。
+- STEP3 今日新锁 5 场（首次锁定，补锁 0）。
+- STEP4 无漏锁：官方 15 / 已锁 15 / 补录 0 / 无法补录 0。
+- STEP5 昨日赛果新增 15 场（15 有结果 / 0 暂无 / 0 失败）→ 实质变化。
+- STEP6 真实准确率 12-20 = 36/135 = 26.7%（胜平负9/15、让球6/15、总进球6/30、半全场9/30、比分6/45）。
+- STEP7 inbox-review 跳过（linked.json 缺失）。
+- STEP8 review-sim 前置 PASS → 806/8887 = 9.1%。
+- STEP9 有实质变化（新增15场赛果 + accuracy/sim-review 重写 + lock-audit 更新）→ 发布成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-20，computedAt 与本地完全一致（15场/36/135）→ 验证 PASS。
+- 全部关键步骤成功，无失败项。
+
+## 2026-12-22（北京时间）
+- 环境正常，TODAY=12-22 / YESTERDAY=12-21；官方快照成功 3 场（数据时间 14:18:57，覆盖今日）。
+- STEP2 今日模拟快照仅生成 12-22（1344 组 / 3 场腿池）。
+- STEP3 今日新锁 3 场（首次锁定，补锁 0）。
+- STEP4 无漏锁：官方 5 / 已锁 5 / 补录 0 / 无法补录 0。
+- STEP5 昨日赛果新增 5 场（5 有结果 / 0 暂无 / 0 失败）→ 实质变化。
+- STEP6 真实准确率 12-21 = 10/44 = 22.7%（胜平负2/4、让球3/5、总进球2/10、半全场2/10、比分1/15）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 前置 PASS → 387/2846 = 13.6%。
+- STEP9 有实质变化（新增5场赛果 + accuracy/sim-review 重写 + lock-audit 更新）→ 发布成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-21，computedAt 与本地完全一致（5场/10/44）→ 验证 PASS。
+- 全部关键步骤成功，无失败项。
+
+## 2026-12-23（北京时间，20:02 执行）
+- TODAY=12-23 / YESTERDAY=12-22。STEP1 官方快照抓取失败（接口未返回可分析赛事，重试2次后保留 12-22 旧快照 3 场）。
+- STEP2 仅重生成 12-22 模拟快照（1344组/3场腿池）；STEP3 12-23 无可锁定场次（旧快照不含今日）。
+- STEP4 无漏锁：官方 3 / 已锁 3 / 补录 0 / 无法补录 0。
+- STEP5 昨日赛果新增 3 场（3 有结果 / 0 暂无 / 0 失败）→ 实质变化。
+- STEP6 真实准确率 12-22 = 5/26 = 19.2%；STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 119/1445 = 8.2%。
+- STEP9 发布成功，沿用既有 shareLink；STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=12-22、computedAt 与本地一致 → PASS。
+- 待办：官方赛程接口连续返回"接口未返回可分析赛事"，若持续需排查是否赛程接口变更或当日无赛事。
+
+## 2026-12-24（北京时间，18:13 执行）
+- **重要时区修正**：本机 TZ=CST（已是 UTC+8），`date -v+8H` 会多偏 8 小时得到 12-25；按北京时间实际取 TODAY=2026-12-24 / YESTERDAY=2026-12-23（与历史执行记录一致）。后续运行应先 `date` 判断本机时区再决定是否需要 +8H。
+- STEP1 快照成功 6 场（数据时间 12-24 09:30:15，businessDate=12-26，存档 .snapshots/2026-12-24/181348.json）。
+- STEP2 仅生成 12-26 模拟快照（1344 组 / 6 场腿池）。
+- STEP3 lock-predictions --date 12-24 无可锁定场次（快照不含 12-24/12-25），补锁 0。
+- STEP4 audit-backfill --date 12-23：官方赛果 0 场（按编号星期归属业务日，周二001~003 已归属 12-22；只读核查官方按日赛果接口 12-23 total=0、12-24 total=0、12-25 total=0），无漏锁；lock-audit.json 新增 12-23 no-official-data 记录（updatedAt 更新）。
+- STEP5 fetch-results / STEP6 verify-accuracy 因 locked/2026-12-23.json 缺失而退出（昨日无赛事，非故障）；accuracy.json 保持 12-22（5/26=19.2%）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 跳过（12-23 快照与结果文件均不存在）。
+- STEP9 因 lock-audit.json 更新（且刷新了赛程快照/12-26 模拟注集）执行发布，成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json HTTP 200，businessDate=2026-12-22 ≠ YESTERDAY=12-23；但 lock-audit.json updatedAt、snapshot.json fetchedAt 均与本地一致，证明发布已生效，差异原因是 12-23 按项目业务日口径无赛事、accuracy.json 未重写（非发布失效）。
+- 待办：12-26 周六 6 场已有赛前快照与模拟注集，12-25 那轮应正常锁定/复盘。
+
+## 2026-12-25（北京时间，16:18 执行）
+- 时区检查：本机 CST=UTC+8，`date +%Y-%m-%d`=2026-12-25，不用 `-v+8H`；TODAY=2026-12-25 / YESTERDAY=2026-12-24。
+- STEP1 快照成功 13 场（remoteUpdate 2026-12-25 15:33:25，matchDateList 仅 12-26/12-27）。
+- STEP2 模拟快照生成 12-26（1344 组/7 场腿池）、12-27（1344 组/6 场腿池）；12-25 无赛事故未生成。
+- STEP3 lock-predictions --date 12-25：无可锁定场次（补锁 0，exit 1）。
+- STEP4 audit-backfill --date 12-24：官方赛果 0 场，无漏锁；新增 12-24 `no-official-data` 到 lock-audit.json（updatedAt=2026-12-25T08:19:03.846Z）。
+- STEP5/6 因 locked/2026-12-24.json 缺失退出（昨日无赛事，非故障）；STEP7 跳过（linked.json 缺失）；STEP8 跳过（12-24 快照与结果均不存在）。
+- STEP9 因 lock-audit.json 更新执行发布，成功，shareLink 沿用既有链接；STEP10 线上 accuracy.json（带 sharecode）HTTP 200 但 businessDate=2026-12-22 ≠ 12-24；线上 lock-audit.json updatedAt 与本地一致且含 12-24 记录，证明发布已生效，差异因昨日无赛事未重写 accuracy.json。分享链接 HTTP 200。
+- 待办：12-26/12-27 周末赛程已有赛前快照与模拟注集；12-26 那轮应正常锁定，12-27 那轮复盘 12-26。
+
+## 2026-12-26（北京时间，16:15 执行）
+- 时区：本机 CST=UTC+8，`date +%Y-%m-%d`=2026-12-26；TODAY=2026-12-26 / YESTERDAY=2026-12-25（不用 -v+8H）。
+- STEP1 快照成功 27 场（数据时间 12-26 16:10:49）；STEP2 生成 12-26/27/28 各 1344 组，腿池 17/6/4 场。
+- STEP3 lock-predictions --date 12-26：首次锁定 17 场（补锁 0）。
+- STEP4 audit-backfill --date 12-25：官方赛果 0 场，无漏锁；lock-audit.json 新增 12-25 `no-official-data`（updatedAt=2026-12-26T08:20:06.566Z）。
+- STEP5/6 因 locked/2026-12-25.json 缺失退出（昨日无赛事）；STEP7 linked.json 缺失跳过；STEP8 12-25 模拟快照与结果文件均不存在跳过。
+- 按「昨日尚未开奖则跳过发布」规则未调用发布；线上 accuracy.json（带 sharecode）仍为 businessDate=2026-12-22（≠12-25），第二次连通性探测超时（网络波动）。
+- 待办：12-26 已锁 17 场并有模拟注集，下一轮复盘 12-26；本轮 lock-audit.json 增量尚未同步线上。
+
+## 2026-12-27（北京时间，16:54 执行）
+- 时区：本机 CST=UTC+8，TODAY=2026-12-27 / YESTERDAY=2026-12-26（不用 -v+8H）。
+- STEP1 快照成功 9 场（数据时间 12-27 16:49:45）；STEP2 生成 12-27/12-28 各 1344 组，腿池 5/4 场。
+- STEP3 lock-predictions --date 12-27：首次锁定 5 场（非补锁，补锁 0）。
+- STEP4 audit-backfill --date 12-26：无漏锁，官方 17 / 已锁 17 / 补录 0 / 无法补录 0。
+- STEP5 fetch-results --date 12-26：首轮 15 新增 / 2 场官方接口异常（周六005、周六015）；增量重试补回 2 场 → 17/17 齐全、0 失败（无需 --force）。
+- STEP6 verify-accuracy：12-26 = 37/153 = 24.2%（胜平负6/17、让球9/17、总进球9/34、半全场6/34、比分7/51）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 834/8927 = 9.3%。
+- STEP9 有实质变化（17 场赛果 + accuracy/sim-review 重写 + 今日新锁/模拟快照）→ 发布成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-26=YESTERDAY 且 computedAt/hit 与本地一致 → PASS。
+
+## 2026-12-28（北京时间，14:26 执行）
+- 时区：本机 CST=UTC+8，14:26+8H 仍为同日 → TODAY=2026-12-28 / YESTERDAY=2026-12-27（`-v+8H` 无跨日问题）。
+- STEP1 快照成功 5 场（数据时间 14:21:08）；STEP2 生成 12-28/12-29 各 1344 组，腿池 4/1 场。
+- STEP3 首次锁定今日 4 场（补锁 0）。
+- STEP4 audit-backfill --date 12-27：官方 6 / 原已锁 5 / 缺失 1 → 从 12-26 21:00:37 赛前存档补录周日001（2043698）1 场，无法补录 0；并自动补抓 6 场赛果、重算准确率。
+- STEP5 结果已齐全（6 场，无新增）；STEP6 准确率无变化跳过重写。
+- STEP6 结果：12-27 真实准确率 14/54 = 25.9%（胜平负5/6、让球0/6、总进球4/12、半全场5/12、比分0/18）。
+- STEP7 inbox-review 跳过（linked.json 缺失，无 review.json）；STEP8 review-sim 前置 PASS → 176/3070 = 5.7%。
+- STEP9 有实质变化（补录1场+6场赛果+accuracy/sim-review/lock-audit 更新）→ 发布成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-27=YESTERDAY，computedAt=2026-12-28T06:26:20.540Z 与本地完全一致 → PASS。
+
+## 2026-12-29（北京时间，14:08 执行）
+- 时区：本机 CST=UTC+8，`date -v+8H` 得 2026-12-29（未跨日）；TODAY=2026-12-29 / YESTERDAY=2026-12-28。
+- STEP1 快照成功 24 场（数据时间 14:07:10）；STEP2 生成 12-29/12-30 各 1344 组，腿池 16/8 场（耗时 3m34s）。
+- STEP3 首次锁定今日 16 场（补锁 0）。
+- STEP4 audit-backfill --date 12-28：无漏锁，官方 4 / 已锁 4 / 补录 0 / 无法补录 0。
+- STEP5 昨日赛果新增 4 场（4 有结果 / 0 暂无 / 0 失败）；STEP6 准确率 12-28 = 12/35 = 34.3%（胜平负1/3、让球2/4、总进球4/8、半全场2/8、比分3/12）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 255/1418 = 18.0%。
+- STEP9 有实质变化（4 场赛果 + accuracy/sim-review/lock-audit 更新）→ 发布成功，沿用既有 shareLink。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-28=YESTERDAY，computedAt=2026-12-29T06:08:53.469Z 与本地完全一致 → PASS。
+
+## 2026-12-30（北京时间，15:16 执行）
+- 时区：本机 CST=UTC+8，`date -v+8H` 未跨日；TODAY=2026-12-30 / YESTERDAY=2026-12-29。
+- STEP1 快照成功 10 场（数据时间 15:15:28）；STEP2 生成 12-30（1344 组/9 场腿池）、12-31（1344 组/1 场腿池），耗时 96s。
+- STEP3 12-30 首次锁定 9 场（补锁 0）。
+- STEP4 audit-backfill --date 12-29：无漏锁，官方 16 / 已锁 16 / 补录 0 / 无法补录 0（lock-audit.json updatedAt 仍刷新）。
+- STEP5 fetch-results --date 12-29：首轮新增 13 场、3 场官方接口「请求错误」（周二005/007/013）；增量重试 1 次仍失败同 3 场，保留 13/16 结果、0 暂无、3 失败。
+- STEP6 真实准确率 12-29 = 20/117 = 17.1%（胜平负6/13、让球6/13、总进球3/26、半全场4/26、比分1/39）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 246/9098 = 2.7%。
+- STEP9 有实质变化（13 场赛果 + 今日锁 9 场 + accuracy/sim-review/lock-audit 更新）→ 发布成功，shareLink 沿用既有链接。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-29=YESTERDAY，computedAt=2026-12-30T07:18:56.182Z、hit 20/117、matchCount 13 与本地完全一致 → PASS；shareLink HTTP 200。
+- 待办：周二005/007/013 官方开奖接口持续「请求错误」，下轮继续增量补抓，补回后准确率需重算发布。
+
+
