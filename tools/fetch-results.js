@@ -35,16 +35,32 @@ function argOf(f) { var i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null;
 var onlyDate = argOf('--date');
 var force = argv.indexOf('--force') >= 0;
 
-function fetchOne(matchId) {
+function fetchOnce(matchId) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, 12000);
   return fetch(API + matchId, {
-    headers: { 'Accept': 'application/json', 'Referer': 'https://www.sporttery.cn/', 'User-Agent': UA }
+    headers: { 'Accept': 'application/json', 'Referer': 'https://www.sporttery.cn/', 'User-Agent': UA },
+    signal: ctrl.signal
   }).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }).then(function (j) {
     if (!j || j.errorCode !== '0' || !j.value) throw new Error('接口异常: ' + (j && j.errorMessage));
     return j.value.matchResultList || [];
-  });
+  }).finally(function () { clearTimeout(timer); });
+}
+
+/* 官方接口偶发抖动：12s 超时 + 3 次退避重试，避免次晨复盘缺场 */
+function fetchOne(matchId) {
+  var delays = [0, 400, 1200];
+  return (async function () {
+    var lastErr;
+    for (var i = 0; i < delays.length; i++) {
+      if (delays[i]) await sleep(delays[i]);
+      try { return await fetchOnce(matchId); } catch (e) { lastErr = e; console.log('    ↻', matchId, '第' + (i + 1) + '次失败:', e.message); }
+    }
+    throw lastErr;
+  })();
 }
 
 /* 把 matchResultList 归并成 { had, hhad, ttg, crs, hafu } */

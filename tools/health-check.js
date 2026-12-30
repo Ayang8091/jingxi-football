@@ -85,8 +85,22 @@ var resultsVerdict = null;
   if (!exists(f)) return push('results', '昨日开奖抓取', false, EXPECTED, '未生成赛果文件（抓取脚本未执行或崩溃）');
   var d = readJson(f) || {};
   var ok = d.matchCount || 0, fail = d.failCount || 0, empty = d.emptyCount || 0;
-  if (ok > 0) { resultsVerdict = 'ok'; return push('results', '昨日开奖抓取', true, EXPECTED, ok + ' 场有果 / ' + empty + ' 场未开 / ' + fail + ' 场失败'); }
-  if (fail > 0) { resultsVerdict = 'fail'; return push('results', '昨日开奖抓取', false, EXPECTED, '全部抓取失败（' + fail + ' 场），疑境外 IP 被拦截'); }
+  /* 部分场次失败同样亮红灯：否则 13/16 这类缺场会被判 ok，次日复盘静默少场 */
+  var lock = readJson(lockF) || {};
+  var rs = d.results || {};
+  var missing = (lock.matches || []).filter(function (m) {
+    var k = Date.parse((m.matchDate || m.businessDate) + 'T' + (m.kickoff || '').split(' ')[1] + '+08:00');
+    return !rs[m.matchId] && !isNaN(k) && Date.now() - k > 4 * 3600 * 1000;
+  }).map(function (m) { return m.matchNum; });
+  if (ok > 0 && fail === 0 && missing.length === 0) {
+    resultsVerdict = 'ok';
+    return push('results', '昨日开奖抓取', true, EXPECTED, ok + ' 场有果 / ' + empty + ' 场未开 / 0 场失败');
+  }
+  if (ok === 0 && fail > 0) { resultsVerdict = 'fail'; return push('results', '昨日开奖抓取', false, EXPECTED, '全部抓取失败（' + fail + ' 场），疑境外 IP 被拦截'); }
+  if (fail > 0 || missing.length > 0) {
+    if (ok > 0) resultsVerdict = 'ok';
+    return push('results', '昨日开奖抓取', false, EXPECTED, '缺场 ' + missing.join(',') + ' / 失败 ' + fail + ' 场（已开赛超 4 小时），需补抓');
+  }
   resultsVerdict = 'empty';
   push('results', '昨日开奖抓取', null, EXPECTED, '0 场有果，未开奖或无赛事');
 })();
