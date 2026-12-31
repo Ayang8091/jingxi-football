@@ -1,0 +1,86 @@
+{
+ "_note": "赛前锁定的推荐快照，未经修改。赛后由 fetch-results.js + verify-accuracy.js 判定命中。",
+ "businessDate": "2026-12-31",
+ "lockedAt": "2026-12-31T09:57:46.287Z",
+ "source": "api/snapshot.json (中国体彩网官方接口)",
+ "matchCount": 1,
+ "matches": [
+  {
+   "matchId": 2043779,
+   "matchNum": "周四001",
+   "businessDate": "2026-12-31",
+   "matchDate": "2026-12-31",
+   "kickoff": "2026-12-31 16:00",
+   "league": "澳超",
+   "home": "中央海岸水手",
+   "away": "墨尔本城",
+   "homeShort": "中央海岸",
+   "awayShort": "墨尔本城",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.57,
+     "p": 0.5573,
+     "basis": "model"
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 2.02,
+     "p": 0.4427,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.75,
+     "p": 0.2338,
+     "basis": "model"
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.5,
+     "p": 0.224,
+     "basis": "model"
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 2.5,
+     "p": 0.3189,
+     "basis": "market"
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.25,
+     "p": 0.1876,
+     "basis": "market"
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 6.5,
+     "p": 0.1115,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 6.8,
+     "p": 0.099,
+     "basis": "model"
+    },
+    {
+     "play": "比分",
+     "sel": "0:2",
+     "sp": 7.5,
+     "p": 0.0924,
+     "basis": "model"
+    }
+   ]
+  }
+ ]
+}
