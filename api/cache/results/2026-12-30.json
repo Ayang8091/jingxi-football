@@ -1,10 +1,299 @@
 {
  "_note": "中国体彩网官方开奖结果（getFixedBonusV1.qry），由 tools/fetch-results.js 抓取。",
  "businessDate": "2026-12-30",
- "fetchedAt": "2026-12-31T09:58:20.342Z",
+ "fetchedAt": "2026-12-31T04:49:32.260Z",
  "source": "webapi.sporttery.cn/gateway/uniform/football/getFixedBonusV1.qry",
- "matchCount": 0,
+ "matchCount": 9,
  "emptyCount": 0,
- "failCount": 9,
- "results": {}
+ "failCount": 0,
+ "results": {
+  "2043770": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(-1)负",
+    "odds": "1.62",
+    "goalLine": "-1"
+   },
+   "hafu": {
+    "combination": "A:A",
+    "combinationDesc": "负负",
+    "odds": "5.65",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "1:3",
+    "combinationDesc": "1:3",
+    "odds": "31.00",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "4",
+    "combinationDesc": "4",
+    "odds": "5.25",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "3.16",
+    "goalLine": ""
+   }
+  },
+  "2043771": {
+   "hhad": {
+    "combination": "H",
+    "combinationDesc": "(-1)胜",
+    "odds": "2.38",
+    "goalLine": "-1"
+   },
+   "hafu": {
+    "combination": "H:H",
+    "combinationDesc": "胜胜",
+    "odds": "2.10",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "2:0",
+    "combinationDesc": "2:0",
+    "odds": "7.25",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "2",
+    "combinationDesc": "2",
+    "odds": "3.90",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "H",
+    "combinationDesc": "胜",
+    "odds": "1.37",
+    "goalLine": ""
+   }
+  },
+  "2043772": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(+1)负",
+    "odds": "2.81",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "A:A",
+    "combinationDesc": "负负",
+    "odds": "2.40",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "1:3",
+    "combinationDesc": "1:3",
+    "odds": "9.50",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "4",
+    "combinationDesc": "4",
+    "odds": "4.35",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "1.50",
+    "goalLine": ""
+   }
+  },
+  "2043773": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(+1)负",
+    "odds": "3.85",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "D:A",
+    "combinationDesc": "平负",
+    "odds": "4.75",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "0:2",
+    "combinationDesc": "0:2",
+    "odds": "9.75",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "2",
+    "combinationDesc": "2",
+    "odds": "3.25",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "1.90",
+    "goalLine": ""
+   }
+  },
+  "2043774": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(-1)负",
+    "odds": "1.85",
+    "goalLine": "-1"
+   },
+   "hafu": {
+    "combination": "H:D",
+    "combinationDesc": "胜平",
+    "odds": "15.50",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "2:2",
+    "combinationDesc": "2:2",
+    "odds": "10.50",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "4",
+    "combinationDesc": "4",
+    "odds": "4.80",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "D",
+    "combinationDesc": "平",
+    "odds": "3.55",
+    "goalLine": ""
+   }
+  },
+  "2043775": {
+   "hhad": {
+    "combination": "D",
+    "combinationDesc": "(+1)平",
+    "odds": "3.30",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "A:A",
+    "combinationDesc": "负负",
+    "odds": "1.90",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "1:2",
+    "combinationDesc": "1:2",
+    "odds": "6.00",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "3",
+    "combinationDesc": "3",
+    "odds": "3.10",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "1.32",
+    "goalLine": ""
+   }
+  },
+  "2043776": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(+1)负",
+    "odds": "4.98",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "H:A",
+    "combinationDesc": "胜负",
+    "odds": "19.50",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "2:5",
+    "combinationDesc": "2:5",
+    "odds": "85.00",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "7+",
+    "combinationDesc": "7+",
+    "odds": "11.00",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "2.46",
+    "goalLine": ""
+   }
+  },
+  "2043777": {
+   "hhad": {
+    "combination": "A",
+    "combinationDesc": "(+1)负",
+    "odds": "2.36",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "A:A",
+    "combinationDesc": "负负",
+    "odds": "2.10",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "0:4",
+    "combinationDesc": "0:4",
+    "odds": "25.00",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "4",
+    "combinationDesc": "4",
+    "odds": "4.75",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "A",
+    "combinationDesc": "负",
+    "odds": "1.42",
+    "goalLine": ""
+   }
+  },
+  "2043778": {
+   "hhad": {
+    "combination": "H",
+    "combinationDesc": "(+1)胜",
+    "odds": "1.45",
+    "goalLine": "+1"
+   },
+   "hafu": {
+    "combination": "H:D",
+    "combinationDesc": "胜平",
+    "odds": "14.00",
+    "goalLine": ""
+   },
+   "crs": {
+    "combination": "1:1",
+    "combinationDesc": "1:1",
+    "odds": "5.80",
+    "goalLine": ""
+   },
+   "ttg": {
+    "combination": "2",
+    "combinationDesc": "2",
+    "odds": "3.10",
+    "goalLine": ""
+   },
+   "had": {
+    "combination": "D",
+    "combinationDesc": "平",
+    "odds": "3.03",
+    "goalLine": ""
+   }
+  }
+ }
 }

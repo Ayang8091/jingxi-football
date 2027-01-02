@@ -93,3 +93,27 @@
 - 步骤6 准确率无变化 12/35=34.3%（跳过重写）；步骤7 linked.json 缺失跳过；步骤8 串关复盘重写 255/1418=18.0%。
 - 实质变化：sim-review 重写 + lock-audit 更新；发布成功，线上 accuracy HTTP 200、businessDate=2026-12-28 与昨日一致。
 - 链接沿用：https://jingxi-football-72579.app.workbuddy.host/?sharecode=24VCH5LUFC
+
+## 2026-12-30 17:00（北京时间，17:00 轮）
+- 环境 CST，沿用修正日期 TODAY=2026-12-30 / YESTERDAY=2026-12-29（避免 date -v+8H 误推次日）。
+- 步骤1 快照成功 9 场（数据时间 2026-12-30 16:58:38）；步骤2 模拟快照 12-30/12-31 各 1344 组（约 1m09s）。
+- 步骤3 今日锁定 9 场，无新增；步骤4 昨日官方 16 / 已锁 16 / 补录 0 / 无法补录 0（无漏锁）；步骤5 赛果 16 场齐全无新增。
+- 步骤6 准确率无变化 25/144=17.4%（跳过重写）；步骤7 linked.json 缺失跳过；步骤8 串关复盘重写 447/9632=4.6%。
+- 实质变化：sim-review 重写 + lock-audit 更新；发布成功，线上 accuracy HTTP 200、businessDate=2026-12-29 与昨日一致。
+- 链接沿用：https://jingxi-football-72579.app.workbuddy.host/?sharecode=24VCH5LUFC
+
+## 2027-01-01 01:16（北京时间）
+- 环境 CST，沿用修正日期 TODAY=2027-01-01 / YESTERDAY=2026-12-31（避免 date -v+8H 误推次日）。
+- 步骤1 快照成功 9 场（数据时间 2026-12-31 21:32:40）；步骤2 模拟快照 2027-01-01 1344 组。
+- 步骤3 新建当日锁定 9 场（补锁 9）；步骤4 昨日官方 1 / 原已锁 1 / 补录 0 / 无法补录 0，无漏锁。
+- 步骤5 昨日赛果 1 场齐全无新增；步骤6 准确率无变化 2/9=22.2%（跳过重写）；步骤7 linked.json 缺失跳过；步骤8 串关复盘重写 0/0（注集与已判定腿无交集，显示 —）。
+- 实质变化：今日锁定新建 + sim-review 重写 + lock-audit 更新；发布成功，线上 /api/accuracy.json HTTP 200、businessDate=2026-12-31 与昨日一致（根目录 /accuracy.json 为 404，正确路径为 /api/accuracy.json）。
+- 链接沿用：https://jingxi-football-72579.app.workbuddy.host/?sharecode=24VCH5LUFC
+
+## 2027-01-01 17:00（北京时间，17:00 轮）
+- 环境 CST，沿用修正日期 TODAY=2027-01-01 / YESTERDAY=2026-12-31（避免 date -v+8H 误推次日）。
+- 步骤1 快照成功 40 场（数据时间 2027-01-01 16:59:15）；步骤2 模拟快照 01-01/01-02/01-03 各 1344 组（耗时 8m58s）。
+- 步骤3 今日锁定 9 场无新增；步骤4 昨日官方 1 / 已锁 1 / 补录 0 / 无法补录 0（无漏锁）；步骤5 赛果 1 场齐全无新增。
+- 步骤6 准确率无变化 2/9=22.2%（跳过重写）；步骤7 linked.json 缺失跳过；步骤8 串关复盘重写 0/0（注集与已判定腿无交集）。
+- 实质变化：sim-review 重写 + lock-audit 更新 + 新模拟快照；发布成功，线上 /api/accuracy.json HTTP 200、businessDate=2026-12-31 与昨日一致。
+- 链接沿用：https://jingxi-football-72579.app.workbuddy.host/?sharecode=24VCH5LUFC

@@ -206,4 +206,36 @@
 - STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-29=YESTERDAY，computedAt=2026-12-30T07:18:56.182Z、hit 20/117、matchCount 13 与本地完全一致 → PASS；shareLink HTTP 200。
 - 待办：周二005/007/013 官方开奖接口持续「请求错误」，下轮继续增量补抓，补回后准确率需重算发布。
 
+## 2026-12-31（北京时间，12:49 执行）
+- 时区：本机 CST=UTC+8，`date -v+8H` 未跨日；TODAY=2026-12-31 / YESTERDAY=2026-12-30。
+- STEP1 快照成功 3 场（数据时间 12-31 12:28:33）；STEP2 生成 12-31（1344 组/1 场腿池）、2027-01-01（1344 组/2 场腿池）。
+- STEP3 12-31 首次锁定 1 场（补锁 0）。
+- STEP4 audit-backfill --date 12-30：无漏锁，官方 9 / 已锁 9 / 补录 0 / 无法补录 0（lock-audit.json updatedAt 刷新）。
+- STEP5 fetch-results --date 12-30：新增 9 场（9 有结果 / 0 暂无 / 0 失败）。
+- STEP6 真实准确率 12-30 = 21/81 = 25.9%（胜平负5/9、让球5/9、总进球4/18、半全场5/18、比分2/27）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 773/7234 = 10.7%。
+- STEP9 有实质变化（9 场赛果 + accuracy/sim-review/lock-audit 更新）→ 发布成功，shareLink 沿用既有链接。
+- STEP10 线上 accuracy.json（带 sharecode）首次 curl 连接超时，重试 HTTP 200；businessDate=2026-12-30=YESTERDAY、computedAt 与本地一致（21/81、9场）→ PASS。
+- 备注：跨年，2027-01-01 已有赛前模拟快照；下轮复盘时按业务日口径核对日期。
 
+## 2027-01-01（北京时间，13:36 执行）
+- 时区：本机 CST=UTC+8，`date -v+8H` 未跨日；TODAY=2027-01-01 / YESTERDAY=2026-12-31。
+- STEP1 快照成功 41 场（数据时间 13:30:50）；STEP2 生成 01-01（1344 组/9 场腿池）、01-02（1344 组/16 场）、01-03（1344 组/16 场），耗时 7m。
+- STEP3 今日已锁 9 场，无新增可补锁（补锁 0）。
+- STEP4 audit-backfill --date 12-31：官方 1 / 已锁 1 / 补录 0 / 无法补录 0；lock-audit.json updatedAt 刷新（实质变化）。
+- STEP5 昨日赛果已齐全（1 场，有结果，无新增）；STEP6 准确率 12-31 = 2/9 = 22.2%，无变化跳过重写。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 前置 PASS，输出 0/0（12-31 legPool 仅 1 场，无法构成串关注集），但重写 sim-review.json（computedAt 更新 = 实质变化）。
+- STEP9 有实质变化（lock-audit/sim-review 更新 + 新模拟快照）→ 发布成功，shareLink 沿用既有链接。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2026-12-31=YESTERDAY、computedAt 与本地一致 → PASS；shareLink HTTP 200。
+
+
+## 2027-01-02（北京时间，13:38 执行）
+- 时区：本机 CST=UTC+8，`date -v+8H` 未跨日；TODAY=2027-01-02 / YESTERDAY=2027-01-01。
+- STEP1 快照成功 45 场（数据时间 13:31:58）；STEP2 生成 01-02（1344组/22场腿池）、01-03（1344组/18场）、01-04（1344组/5场），耗时 445s。
+- STEP3 01-02 首次锁定 22 场（补锁 0）。
+- STEP4 audit-backfill --date 01-01：无漏锁，官方 9 / 已锁 9 / 补录 0 / 无法补录 0；lock-audit.json updatedAt 刷新。
+- STEP5 fetch-results --date 01-01：首轮新增 8 场，周五002（2043827）官方接口「请求错误」3次；增量重试 1 次补回 → 9 场齐全、0 失败（新增 9 场）。
+- STEP6 真实准确率 01-01 = 20/81 = 24.7%（胜平负5/9、让球4/9、总进球5/18、半全场3/18、比分3/27）。
+- STEP7 inbox-review 跳过（linked.json 缺失）；STEP8 review-sim 前置 PASS → 690/6003 = 11.5%。
+- STEP9 有实质变化（新增9场赛果 + accuracy/sim-review/lock-audit 重写 + 今日新锁22场）→ 发布成功，shareLink 沿用既有链接。
+- STEP10 线上 accuracy.json（带 sharecode）HTTP 200，businessDate=2027-01-01=YESTERDAY 且 computedAt/hit/matchCount 与本地完全一致 → PASS。

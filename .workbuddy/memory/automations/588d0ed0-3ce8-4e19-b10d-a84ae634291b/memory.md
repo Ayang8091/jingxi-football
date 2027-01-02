@@ -128,3 +128,30 @@
 - accuracy 跳过重写：12/35=34.29%；串关复盘 255/1418=18.0%（仅 computedAt 刷新）；截图投喂复盘跳过（linked.json 与 inbox-review.js 缺失）。
 - **未发布**：线上 accuracy 全字段一致、sim-review 与 lock-audit 仅时间戳不同，无实质变化（今日早轮已同步）。
 - 线上校验：accuracy.businessDate=2026-12-28 = YESTERDAY，PASS。
+
+## 2026-12-30 23:53 (北京时间；TODAY=12-30, YESTERDAY=12-29)
+- 时区：本地 CST(+0800)，按本地时间取 TODAY=12-30 / YESTERDAY=12-29。
+- 快照刷新成功：9 场（数据时间 12-30 21:57:11）；sim-snapshot 生成 12-30 1344 组/8 场腿池、12-31 1344 组/1 场腿池。
+- 今日锁定 12-30：9 场，无新增可补锁。
+- 昨日审计：官方 16 / 已锁 16 / 补录 0 / 无法补录 0，无漏锁；赛果 16 场齐全无新增。
+- accuracy 跳过重写：25/144=17.36%；串关复盘 447/9632=4.6%（仅 computedAt 刷新）；截图投喂复盘跳过（linked.json 缺失）。
+- **未发布**：线上 accuracy 全字段一致、sim-review 与 lock-audit 仅时间戳不同，无实质变化（今日 16:23 轮已同步）。
+- 线上校验：线上路径为 /api/accuracy.json?sharecode=24VCH5LUFC（根路径 accuracy.json 为 404），businessDate=2026-12-29 = YESTERDAY，PASS。
+
+## 2027-01-01 01:20 (北京时间；TODAY=2027-01-01, YESTERDAY=2026-12-31)
+- 时区：本地 CST(+0800)，按本地时间取 TODAY=2027-01-01 / YESTERDAY=2026-12-31（`date -v+8H` 会多算一天）。
+- 快照刷新成功：9 场（数据时间 2026-12-31 21:32:40）；sim-snapshot 生成 2027-01-01 1344 组 / 9 场腿池。
+- 今日锁定 2027-01-01：9 场，无新增可补锁。
+- 昨日审计：官方 1 / 原已锁 1 / 补录 0 / 无法补录 0，无漏锁；赛果 1 场齐全无新增。
+- accuracy 跳过重写：2/9=22.22%；串关复盘 0/0=—（仅 computedAt 刷新）；截图投喂复盘跳过（linked.json 缺失）。
+- **未发布**：线上 accuracy 全字段一致、sim-review 除 computedAt 外全字段一致、lock-audit 核心一致，无实质变化（01:16 轮已同步）。
+- 线上校验：/api/accuracy.json?sharecode=24VCH5LUFC businessDate=2026-12-31 = YESTERDAY，PASS。
+
+## 2027-01-01 21:00 (北京时间；TODAY=2027-01-01, YESTERDAY=2026-12-31)
+- 时区：本地 CST(+0800)，按本地时间取 TODAY=2027-01-01 / YESTERDAY=2026-12-31（`date -v+8H` 会多算一天）。
+- 快照刷新成功：39 场（数据时间 2027-01-01 20:49:25）；sim-snapshot 生成 01-01/01-02/01-03 各 1344 组（耗时约 9 分钟）。
+- 今日锁定 2027-01-01：9 场，无新增可补锁。
+- 昨日审计：官方 1 / 原已锁 1 / 补录 0 / 无法补录 0，无漏锁；赛果 1 场齐全无新增。
+- accuracy 跳过重写：2/9=22.22%；串关复盘 0/0=—（仅 computedAt 刷新）；截图投喂复盘跳过（linked.json 与 inbox-review.js 缺失）。
+- **未发布**：线上 accuracy 全字段一致、sim-review 除 computedAt 外全字段一致、lock-audit 核心一致，无实质变化（01:16/01:20 轮已同步）。
+- 线上校验：index.html HTTP 200；/api/accuracy.json?sharecode=24VCH5LUFC businessDate=2026-12-31 = YESTERDAY，PASS。

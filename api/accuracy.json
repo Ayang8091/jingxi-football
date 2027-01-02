@@ -1,13 +1,818 @@
 {
  "_note": "真实准确率：赛前锁定推荐 vs 中国体彩网官方开奖结果，逐条判定。",
- "businessDate": "2026-12-31",
- "computedAt": "2027-01-01T10:25:51.580Z",
- "lockedAt": "2026-12-31T09:57:46.287Z",
- "resultFetchedAt": "2027-01-01T10:25:51.535Z",
- "matchCount": 0,
- "hit": 0,
- "total": 0,
- "rate": null,
- "byPlay": {},
- "matches": []
+ "businessDate": "2027-01-01",
+ "computedAt": "2027-01-02T05:46:08.968Z",
+ "lockedAt": "2026-12-31T17:16:34.248Z",
+ "resultFetchedAt": "2027-01-02T05:46:06.883Z",
+ "matchCount": 9,
+ "hit": 20,
+ "total": 81,
+ "rate": 0.2469,
+ "byPlay": {
+  "胜平负": {
+   "hit": 5,
+   "total": 9
+  },
+  "让球胜平负": {
+   "hit": 4,
+   "total": 9
+  },
+  "总进球": {
+   "hit": 5,
+   "total": 18
+  },
+  "半全场": {
+   "hit": 3,
+   "total": 18
+  },
+  "比分": {
+   "hit": 3,
+   "total": 27
+  }
+ },
+ "matches": [
+  {
+   "matchId": 2043826,
+   "matchNum": "周五001",
+   "businessDate": "2027-01-01",
+   "home": "西悉尼漫步者",
+   "away": "麦克阿瑟FC",
+   "league": "澳超",
+   "had": "H",
+   "hhad": "H",
+   "ttg": "4",
+   "crs": "3:1",
+   "hafu": "H:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.47,
+     "p": 0.5973,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 2.27,
+     "p": 0.4027,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.7,
+     "p": 0.2146,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "4球",
+     "sp": 4.35,
+     "p": 0.1898,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.15,
+     "p": 0.3708,
+     "basis": "market",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.55,
+     "p": 0.1752,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 7,
+     "p": 0.0951,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 9,
+     "p": 0.0887,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 10,
+     "p": 0.0754,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043827,
+   "matchNum": "周五002",
+   "businessDate": "2027-01-01",
+   "home": "米尔沃尔",
+   "away": "伍尔弗汉普顿",
+   "league": "英冠",
+   "had": "H",
+   "hhad": "H",
+   "ttg": "2",
+   "crs": "2:0",
+   "hafu": "H:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 1.94,
+     "p": 0.4592,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.65,
+     "p": 0.5408,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.45,
+     "p": 0.2465,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2223,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.25,
+     "p": 0.2452,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "平负",
+     "sp": 4.7,
+     "p": 0.1695,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.85,
+     "p": 0.1244,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 6.75,
+     "p": 0.0934,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 7.5,
+     "p": 0.0908,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043828,
+   "matchNum": "周五003",
+   "businessDate": "2027-01-01",
+   "home": "伯明翰",
+   "away": "朴次茅斯",
+   "league": "英冠",
+   "had": "H",
+   "hhad": "D",
+   "ttg": "3",
+   "crs": "2:1",
+   "hafu": "A:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.6,
+     "p": 0.5516,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 2.01,
+     "p": 0.4484,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.2,
+     "p": 0.2573,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.65,
+     "p": 0.218,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.5,
+     "p": 0.3188,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4,
+     "p": 0.1993,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.8,
+     "p": 0.1209,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 6,
+     "p": 0.1174,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 7,
+     "p": 0.1057,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043829,
+   "matchNum": "周五004",
+   "businessDate": "2027-01-01",
+   "home": "沃特福德",
+   "away": "女王公园巡游者",
+   "league": "英冠",
+   "had": "A",
+   "hhad": "D",
+   "ttg": "1",
+   "crs": "0:1",
+   "hafu": "A:A",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.16,
+     "p": 0.4143,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.52,
+     "p": 0.5857,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.5,
+     "p": 0.245,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.2226,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.6,
+     "p": 0.2214,
+     "basis": "market",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4.75,
+     "p": 0.1678,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.9,
+     "p": 0.1255,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7,
+     "p": 0.0892,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 8.25,
+     "p": 0.0835,
+     "basis": "model",
+     "hit": true
+    }
+   ]
+  },
+  {
+   "matchId": 2043830,
+   "matchNum": "周五005",
+   "businessDate": "2027-01-01",
+   "home": "西布罗姆维奇",
+   "away": "斯托克城",
+   "league": "英冠",
+   "had": "H",
+   "hhad": "D",
+   "ttg": "1",
+   "crs": "1:0",
+   "hafu": "D:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.96,
+     "p": 0.4534,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.63,
+     "p": 0.5466,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.1,
+     "p": 0.2666,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.7,
+     "p": 0.2117,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 3.25,
+     "p": 0.2452,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "平平",
+     "sp": 4.35,
+     "p": 0.1832,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.25,
+     "p": 0.1338,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 5.85,
+     "p": 0.1147,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "比分",
+     "sel": "0:0",
+     "sp": 9,
+     "p": 0.0938,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043831,
+   "matchNum": "周五006",
+   "businessDate": "2027-01-01",
+   "home": "雷克斯汉姆",
+   "away": "博尔顿",
+   "league": "英冠",
+   "had": "A",
+   "hhad": "A",
+   "ttg": "3",
+   "crs": "1:2",
+   "hafu": "A:A",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.73,
+     "p": 0.5099,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.83,
+     "p": 0.4901,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.3,
+     "p": 0.2523,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.5,
+     "p": 0.2204,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.75,
+     "p": 0.2898,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.25,
+     "p": 0.1875,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.85,
+     "p": 0.1234,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 6.75,
+     "p": 0.1043,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 6.5,
+     "p": 0.0962,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043832,
+   "matchNum": "周五007",
+   "businessDate": "2027-01-01",
+   "home": "德比郡",
+   "away": "布莱克本",
+   "league": "英冠",
+   "had": "D",
+   "hhad": "A",
+   "ttg": "2",
+   "crs": "1:1",
+   "hafu": "A:D",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 2.1,
+     "p": 0.424,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.55,
+     "p": 0.576,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.1,
+     "p": 0.2606,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.65,
+     "p": 0.2165,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 3.4,
+     "p": 0.2345,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "平平",
+     "sp": 4.5,
+     "p": 0.1772,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.35,
+     "p": 0.1328,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 6.7,
+     "p": 0.101,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:1",
+     "sp": 7.25,
+     "p": 0.0887,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043833,
+   "matchNum": "周五008",
+   "businessDate": "2027-01-01",
+   "home": "伯恩利",
+   "away": "谢菲尔德联",
+   "league": "英冠",
+   "had": "H",
+   "hhad": "H",
+   "ttg": "6",
+   "crs": "4:2",
+   "hafu": "A:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "客胜",
+     "sp": 2.15,
+     "p": 0.4149,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让胜",
+     "sp": 1.52,
+     "p": 0.5851,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.45,
+     "p": 0.2478,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.45,
+     "p": 0.222,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "负负",
+     "sp": 3.55,
+     "p": 0.2246,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 4.8,
+     "p": 0.1661,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.8,
+     "p": 0.1269,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:2",
+     "sp": 7,
+     "p": 0.0891,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "0:1",
+     "sp": 7.55,
+     "p": 0.0861,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  },
+  {
+   "matchId": 2043834,
+   "matchNum": "周五009",
+   "businessDate": "2027-01-01",
+   "home": "利兹联",
+   "away": "埃弗顿",
+   "league": "英超",
+   "had": "H",
+   "hhad": "H",
+   "ttg": "4",
+   "crs": "3:1",
+   "hafu": "H:H",
+   "recs": [
+    {
+     "play": "胜平负",
+     "sel": "主胜",
+     "sp": 1.65,
+     "p": 0.5321,
+     "basis": "model",
+     "hit": true
+    },
+    {
+     "play": "让球胜平负",
+     "sel": "让负",
+     "sp": 1.91,
+     "p": 0.4679,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "2球",
+     "sp": 3.2,
+     "p": 0.2637,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "总进球",
+     "sel": "3球",
+     "sp": 3.6,
+     "p": 0.2139,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "半全场",
+     "sel": "胜胜",
+     "sp": 2.75,
+     "p": 0.29,
+     "basis": "market",
+     "hit": true
+    },
+    {
+     "play": "半全场",
+     "sel": "平胜",
+     "sp": 4.25,
+     "p": 0.1877,
+     "basis": "market",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:1",
+     "sp": 5.8,
+     "p": 0.1253,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "1:0",
+     "sp": 6,
+     "p": 0.124,
+     "basis": "model",
+     "hit": false
+    },
+    {
+     "play": "比分",
+     "sel": "2:0",
+     "sp": 7.5,
+     "p": 0.1053,
+     "basis": "model",
+     "hit": false
+    }
+   ]
+  }
+ ]
 }

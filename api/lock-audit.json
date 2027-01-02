@@ -1,6 +1,6 @@
 {
  "_note": "锁定批次官方核对记录：由 tools/audit-backfill.js 生成，官方赛果全集 vs 赛前锁定批次，漏锁场次的补录与无法补录清单。",
- "updatedAt": "2026-12-30T07:18:44.939Z",
+ "updatedAt": "2027-01-02T05:45:57.824Z",
  "dates": {
   "2026-12-15": {
    "businessDate": "2026-12-15",
@@ -214,10 +214,43 @@
   },
   "2026-12-29": {
    "businessDate": "2026-12-29",
-   "checkedAt": "2026-12-30T07:18:44.939Z",
+   "checkedAt": "2026-12-30T15:53:38.213Z",
    "officialCount": 16,
    "lockedBefore": 16,
    "lockedAfter": 16,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-30": {
+   "businessDate": "2026-12-30",
+   "checkedAt": "2026-12-31T04:49:27.763Z",
+   "officialCount": 9,
+   "lockedBefore": 9,
+   "lockedAfter": 9,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2026-12-31": {
+   "businessDate": "2026-12-31",
+   "checkedAt": "2027-01-01T13:07:42.569Z",
+   "officialCount": 1,
+   "lockedBefore": 1,
+   "lockedAfter": 1,
+   "status": "ok",
+   "missing": [],
+   "backfilled": 0,
+   "unrecoverable": 0
+  },
+  "2027-01-01": {
+   "businessDate": "2027-01-01",
+   "checkedAt": "2027-01-02T05:45:57.824Z",
+   "officialCount": 9,
+   "lockedBefore": 9,
+   "lockedAfter": 9,
    "status": "ok",
    "missing": [],
    "backfilled": 0,
