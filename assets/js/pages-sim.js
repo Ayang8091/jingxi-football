@@ -18,9 +18,9 @@
        单玩法组合每场取该玩法全部结果（2 串 1 = 总进球 2 条 + 总进球 2 条）；
        胜平负、让球胜平负每场 1 条；
      · 同一场比赛在同一玩法下的多个结果「合并为一条腿」（复式覆盖）：
-       如「周一001 中国女 vs 菲律宾女 总进球 · 2球、3球」，腿赔率 = 腿内**最高的** SP；
+       如「周一001 中国女 vs 菲律宾女 总进球 · 2球、3球」，腿赔率 = 腿内**最低的** SP；
      · 同一场比赛不可重复串联（竞彩规则）；
-     · 组合赔率 = 各腿腿赔率相乘（腿赔率 = 同场同玩法的多个结果取最高 SP）；
+     · 组合赔率 = 各腿腿赔率相乘（腿赔率 = 同场同玩法的多个结果取最低 SP）；
        联合概率 = 各腿腿概率相乘（腿概率 = 同场同玩法各结果概率相加 · 独立性近似）；
      · 赔率区间预设 3~50 倍与 50 倍以上；选注按命中概率降序，并限制单腿复用次数（默认 ≤3 次）以分散风险；
      · 某玩法暂无推荐时，可开启「模型首选补充」生成结构参考腿。
@@ -38,6 +38,9 @@
      「显示多少就快照多少」：多存的部分用户赛前没看见，算进命中率就是虚的。 */
   var SHOW_N = 15;
   var TOP_BUDGET = SHOW_N;  // 选注预算 = 展示注数（不再多存 50 注）
+  /* 昨日复盘投入金额口径：每注 2 元 × 50 倍 = ¥100/注，按注数线性累加 */
+  var BET_UNIT = 2, BET_MULT = 50;
+  function stakeOf(notes) { return notes * BET_UNIT * BET_MULT; }
 
   /* 昨日复盘数据（api/sim-review.json）：异步加载，渲染时严格按北京时间昨日门禁校验 */
   var simReview = null;
@@ -391,19 +394,19 @@
       (rows || '<div class="muted small">当前日期暂无可串关的场次。</div>') +
       '<div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">' +
         '<button class="btn-ghost" data-smclear>清空全部选择</button>' +
-        '<span class="tiny muted">玩法腿与其它模式同口径：同场同玩法的多个结果合并为一条复式腿（腿赔率取最高 SP，腿概率相加）；同一场比赛不可重复串联。</span>' +
+        '<span class="tiny muted">玩法腿与其它模式同口径：同场同玩法的多个结果合并为一条复式腿（腿赔率取最低 SP，腿概率相加）；同一场比赛不可重复串联。</span>' +
       '</div></div></div>';
   }
 
   function manualChoicesFor(g) {
     /* 手动模式每场的可选项：勾选的每个玩法打包成一条「复式腿」
-       （腿赔率 = 腿内最高 SP，腿概率 = 腿内各结果概率相加且 ≤1） */
+       （腿赔率 = 腿内最低 SP，腿概率 = 腿内各结果概率相加且 ≤1） */
     var out = [];
     (g.manualPlays || []).forEach(function (play) {
       var ls = g.legs.filter(function (l) { return l.play === play; });
       if (!ls.length) return;
       var sp = 0, p = 0;
-      ls.forEach(function (l) { if (l.sp > sp) sp = l.sp; p += l.p; });
+      ls.forEach(function (l) { sp = sp ? Math.min(sp, l.sp) : l.sp; p += l.p; });
       if (p > 1) p = 1;
       out.push({ play: play, legs: ls, sp: sp, p: p });
     });
@@ -497,7 +500,7 @@
        · 单玩法组合：该场取该玩法的全部结果（总进球 2 条 / 胜平负、让球 1 条）
        · 双玩法组合：主玩法固定占 1 场、只取概率最高的 1 条；
                      其余（关数-1）场归第二玩法，每场取该玩法的全部结果
-     同一场的多个结果合并成「一条腿」（复式覆盖），腿赔率 = 腿内最高的 SP。
+     同一场的多个结果合并成「一条腿」（复式覆盖），腿赔率 = 腿内最低的 SP。
      于是 2 串 1 就是：总进球 2 条 + 总进球 2 条（2 腿）／
      胜平负 1 条 + 让球胜平负 1 条（2 腿）／胜平负 1 条 + 总进球 2 条（2 腿）。 */
   function choicesFor(g, cfg, mainUsed) {
@@ -507,10 +510,10 @@
       if (!ls.length) return;
       if (!takeAll) ls = ls.slice(0, 1);          // 主玩法只取概率最高的 1 条
       /* 一条腿 = 一场比赛的一个玩法，腿内多结果是「覆盖」关系：
-         腿赔率 = 腿内各结果 SP 的**最大值**（取最高的一档计价，不做相乘）；
+         腿赔率 = 腿内各结果 SP 的**最小值**（取最低的一档计价，不做相乘）；
          腿概率 = 腿内各结果模型概率**相加**（任选其一命中即算这条腿命中）。 */
       var sp = 0, p = 0;
-      ls.forEach(function (l) { if (l.sp > sp) sp = l.sp; p += l.p; });
+      ls.forEach(function (l) { sp = sp ? Math.min(sp, l.sp) : l.sp; p += l.p; });
       if (p > 1) p = 1;
       out.push({ play: play, legs: ls, sp: sp, p: p, mainUsed: isMain });
     }
@@ -540,7 +543,7 @@
       for (var j = 0; j < opts.length; j++) {
         var o = opts[j], before = picked.length, sp2 = sp * o.sp, p2 = p * o.p;
         if (sp2 > hi) continue;
-        /* 同一场比赛的多个结果合并为「一条腿」（复式覆盖）：腿赔率取腿内最高 SP */
+        /* 同一场比赛的多个结果合并为「一条腿」（复式覆盖）：腿赔率取腿内最低 SP */
         picked.push({ g: groups[idx], play: o.play, legs: o.legs, sp: o.sp, p: o.p });
         rec(idx + 1, picked, sp2, p2, mainUsed || o.mainUsed, used + 1);
         picked.length = before;
@@ -681,7 +684,7 @@
       '以及玩法混合 / <b>手动混合（手动勾选场次 + 每场自由搭配玩法）</b>。' +
       '<b>串关关数 2 串 1 / 3 串 1 / 4 串 1 = 2 / 3 / 4 场 = 2 / 3 / 4 腿</b>，每一场的腿数（结果数）按<b>今日预测的结果数</b>取：' +
       '胜平负、让球胜平负各 1 条，总进球 2 条。' +
-      '同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」，腿赔率取腿内最高的 SP）。' +
+      '同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」，腿赔率取腿内最低的 SP）。' +
       '于是 2 串 1 分别是：' +
       '总进球 2 条 + 总进球 2 条；胜平负 1 条 + 让球胜平负 1 条；胜平负 1 条 + 总进球 2 条；让球胜平负 1 条 + 总进球 2 条。' +
       '双玩法组合里主玩法固定占 1 场，其余场归另一玩法。' +
@@ -747,7 +750,7 @@
         : compText(cfg, state.k)
           ? '当前 ' + state.k + ' 串 1（' + state.k + ' 场 = ' + state.k + ' 腿），每注构成：<b>' + U.esc(compText(cfg, state.k)) + '</b>。'
           : '每场从五种玩法里各挑 1 条腿，' + state.k + ' 串 1 = ' + state.k + ' 场 = ' + state.k + ' 腿。') +
-      '同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」，腿赔率取腿内最高的 SP）。' +
+      '同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」，腿赔率取腿内最低的 SP）。' +
       '腿池即「今日预测」的推荐结果；若某玩法暂无推荐，开启「模型首选补充」后按该玩法模型概率最高的方向生成结构参考腿。' +
       (state.day !== 'review' && shotActive()
         ? '<b style="color:var(--accent)">当前腿池来自截图预测清单（' + U.esc(shotState.doc.date) + '，已人工核准确认）</b>：' +
@@ -760,10 +763,10 @@
   function legSels(entry) {
     return entry.legs.map(function (l) { return U.esc(l.sel); }).join('、');
   }
-  /* 腿赔率文本：单结果腿直接给 SP；多结果腿取最高，并把候选档位一并列出 */
+  /* 腿赔率文本：单结果腿直接给 SP；多结果腿取最低，并把候选档位一并列出 */
   function legOddsTxt(entry) {
     if (entry.legs.length <= 1) return U.odds(entry.sp);
-    return U.odds(entry.sp) + '（取最高，' +
+    return U.odds(entry.sp) + '（取最低，' +
       entry.legs.map(function (l) { return U.odds(l.sp); }).join('/') + '）';
   }
   function legTxt(entry) {
@@ -821,7 +824,7 @@
             '<div><div class="mg-l">最高组合赔率</div><div class="mg-v">' + U.odds(combos[0].sp) + '</div></div>' +
             '<div><div class="mg-l">展示</div><div class="mg-v">前 ' + shown.length + ' 组（' + (lastPick && lastPick.sortBy === 'ev' ? 'EV 降序' : '命中概率降序') + '）</div></div>' +
           '</div>' +
-          '<p class="tiny muted mt8 mb0">同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」），腿赔率 = <b>腿内最高的 SP</b>（同一场的多个结果是覆盖关系，不做相乘）；' +
+          '<p class="tiny muted mt8 mb0">同一场比赛在同一玩法下的多个结果<b>合并为一条腿</b>（复式覆盖，如「001 总进球 · 2球、3球」），腿赔率 = <b>腿内最低的 SP</b>（同一场的多个结果是覆盖关系，不做相乘）；' +
           '组合赔率 = 各腿赔率相乘；联合概率 = 各腿腿概率相乘，其中腿概率 = 同场同玩法各结果概率<b>相加</b>（任选其一命中即算该腿命中，独立性近似）。' +
           'EV = 联合概率 × 组合赔率 − 1，为负代表该组合在当前水位下长期期望亏损。</p>' +
         '</div></div>';
@@ -1082,7 +1085,9 @@
       '复盘就只判这 <b>' + group.combos.length + '</b> 注（显示多少就快照多少）' +
       ((group.cand && group.cand > group.combos.length)
         ? '；当次共筛出 ' + group.cand + ' 组可行搭配，其余 ' + (group.cand - group.combos.length) + ' 组赛前未展示、不计入'
-        : '') + '。</div></div>' +
+        : '') + '。</div>' +
+      '<div class="rv-hero-s" style="margin-top:6px">投入金额：<b>每注 ¥' + stakeOf(1) + '</b>（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍）· ' +
+      '本栏 ' + group.combos.length + ' 注合计 <b>¥' + stakeOf(group.combos.length) + '</b></div></div>' +
       '<div class="rv-hero-note">逐条对照今日预测页「昨日」清单：每条腿的 ✓中/✗未中<b>直接取该清单已判定结果</b>，不做事后重算；' +
       '<b>整注所有腿全中才计「对」</b>，任一腿无彩果则该注「待定」不计入。' +
       '上方大号百分比是<b>整注命中率</b>（组合级），不是单腿命中率的加权，也不是「每场对错的平均」。' +
@@ -1100,16 +1105,19 @@
       return '<tr' + (hit === true ? ' class="rv-row-hit"' : '') + '><td><b>' + (i + 1) + '</b></td>' +
         '<td style="max-width:520px">' + legs + '</td>' +
         '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
+        '<td class="num"><b>¥' + stakeOf(1) + '</b></td>' +
         '<td>' + badge + '</td></tr>';
     }).join('');
     var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
       '<thead><tr><th>#<br><span class="tiny muted">共 ' + group.combos.length + ' 注</span></th>' +
       '<th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th>' +
+      '<th class="num">投入金额<br><span class="tiny muted">' + BET_UNIT + '元×' + BET_MULT + '倍</span></th>' +
       '<th>整注复盘<br><span class="tiny muted">✓对 ' + group.hit + ' 注 · 全腿中=对</span></th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
       '本表就是该玩法赛前在「今日」栏目给你看的那 <b>' + group.combos.length + ' 注</b>（显示多少就快照多少），统计分母与表格行数完全一致：命中 ' + group.hit + ' 注 / 判定 ' + group.total + ' 注。绿色底为命中注，按快照生成时的选注口径排序。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定（不事后重算）；' +
-      '整注「对」= 所有腿全中。只显示当前这一种玩法的这一栏，导出图片也只出这一栏。</p></div></div>';
+      '整注「对」= 所有腿全中。每注投入 <b>¥' + stakeOf(1) + '</b>（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍），本栏合计投入 <b>¥' + stakeOf(group.combos.length) + '</b>。' +
+      '只显示当前这一种玩法的这一栏，导出图片也只出这一栏。</p></div></div>';
 
     return title + fbNote + hero + table + '</div></div>' + compareCard(doc, group);
   }
@@ -1207,7 +1215,7 @@
             sel: x.legs.map(function (l) { return l.sel; }).join('、'),
             sp: x.sp,
             spTxt: x.legs.length > 1
-              ? fmtOdds(x.sp) + '（取最高，' + x.legs.map(function (l) { return fmtOdds(l.sp); }).join('/') + '）'
+              ? fmtOdds(x.sp) + '（取最低，' + x.legs.map(function (l) { return fmtOdds(l.sp); }).join('/') + '）'
               : fmtOdds(x.sp)
           };
         })
@@ -1274,7 +1282,7 @@
     ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(PAD, 158); ctx.lineTo(W - PAD, 158); ctx.stroke();
     ink('rgba(255,255,255,.6)'); sf(12.5, 400);
-    ctx.fillText('同一场同玩法的多个结果合并为一条腿：腿赔率取腿内最高 SP，腿概率取腿内各结果概率相加（任选其一命中即算该腿命中）；组合赔率 = 各腿腿赔率相乘，联合概率 = 各腿腿概率相乘（独立性近似；半全场为官方赔率隐含概率口径）；EV = 联合概率 × 组合赔率 − 1。模拟为结构参考，不构成任何盈利承诺。', PAD, 180);
+    ctx.fillText('同一场同玩法的多个结果合并为一条腿：腿赔率取腿内最低 SP，腿概率取腿内各结果概率相加（任选其一命中即算该腿命中）；组合赔率 = 各腿腿赔率相乘，联合概率 = 各腿腿概率相乘（独立性近似；半全场为官方赔率隐含概率口径）；EV = 联合概率 × 组合赔率 − 1。模拟为结构参考，不构成任何盈利承诺。', PAD, 180);
 
     /* ---------- KPI 行 ---------- */
     var y = HEAD_H + KPI_TOP;
@@ -1371,6 +1379,7 @@
     function f(sz, wt) { measure.font = (wt || 400) + ' ' + sz + 'px ' + FONT; return measure; }
     function fitTxt(c, t, maxW) {
       var txt = String(t || '');
+      if (c.measureText(txt).width <= maxW) return txt;
       while (txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1);
       return txt + '…';
     }
@@ -1407,7 +1416,7 @@
       { l: '有彩果场次', v: String(Object.keys(R.pool || {}).length) + ' 场' }
     ];
     var KPI_W = (CARD_W - GAP * 3) / 4, KPI_H = 92;
-    var HEAD_H = 196, KPI_TOP = 30, FOOT_H = 92, SECT_T = 26;
+    var HEAD_H = 210, KPI_TOP = 30, FOOT_H = 108, SECT_T = 26;
     var totalH = HEAD_H + KPI_TOP + KPI_H + SECT_T +
       items.reduce(function (sum, it) { return sum + it.h + GAP; }, -GAP) + FOOT_H;
 
@@ -1430,8 +1439,10 @@
     ctx.fillText('昨日(' + R.yd + ') 整注命中率 ' + rateTxt + '（' + state.k + ' 场全对才算 1 注命中）', PAD, 132);
     ink('rgba(255,255,255,.78)'); sf(14, 400);
     ctx.fillText('赛前模拟快照 vs 今日预测页「昨日」已判定赛果 · 每条腿 ✓中/✗未中 · 整注全中才计「对」', PAD, 160);
+    ink('rgba(255,255,255,.72)'); sf(13, 400);
+    ctx.fillText('投入金额：每注 ¥' + stakeOf(1) + '（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍）· 本栏 ' + items.length + ' 注合计 ¥' + stakeOf(items.length), PAD, 178);
     ink('rgba(255,255,255,.6)'); sf(12, 400);
-    ctx.fillText('生成时间：' + nowStr2() + (R.fallback ? '　·　所选区间无快照，已展示最接近的 ' + rangeLabel(R.lo, R.hi) : ''), PAD, 182);
+    ctx.fillText('生成时间：' + nowStr2() + (R.fallback ? '　·　所选区间无快照，已展示最接近的 ' + rangeLabel(R.lo, R.hi) : ''), PAD, 196);
 
     var y = HEAD_H + KPI_TOP;
     kpis.forEach(function (k, i) {
@@ -1460,6 +1471,9 @@
       ink(EX.accent); sf(20, 800);
       var od = fmtOdds(it.odds);
       ctx.fillText(od, fx - ctx.measureText(od).width, y + IN + 34);
+      ink(EX.ink3); sf(12, 500);
+      var st = '¥' + stakeOf(1);
+      ctx.fillText(st, fx - ctx.measureText(st).width, y + IN + 56);
 
       var lx = PAD + IN + RANK_W, ly = y + IN + 4;
       it.legs.forEach(function (lg, li) {
@@ -1475,11 +1489,12 @@
       });
       y += it.h + GAP;
     });
-    y += FOOT_H - GAP;
+    y = totalH - FOOT_H + 24;
 
     ink(EX.ink3); sf(12, 400);
-    ctx.fillText('每注全腿命中计「对」；任一条腿 ✗ 即整注 ✗；任一腿无官方彩果则标「待定」、不计入判定。', PAD, y + 20);
-    ctx.fillText('本图由赛前模拟快照与赛后赛果自动比对生成，仅供结构复盘参考，不构成投注建议。', PAD, y + 44);
+    ctx.fillText('每注全腿命中计「对」；任一条腿 ✗ 即整注 ✗；任一腿无官方彩果则标「待定」、不计入判定。', PAD, y);
+    ctx.fillText('投入金额：每注 ¥' + stakeOf(1) + '（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍），本栏 ' + items.length + ' 注合计 ¥' + stakeOf(items.length) + '。', PAD, y + 24);
+    ctx.fillText('本图由赛前模拟快照与赛后赛果自动比对生成，仅供结构复盘参考，不构成投注建议。', PAD, y + 48);
     return cv.toDataURL('image/png');
   }
 
@@ -1601,7 +1616,7 @@
   /* 供测试/外部调用：直接返回当前结果的 PNG dataURL（无结果时返回 null） */
   JX.simExportDataURL = function () { return lastSim ? drawSimPNG(lastSim) : null; };
   /* 测试/调试用：取最近一次计算结果（tools/sim-compose-test.js 用它精确校验
-     腿赔率=最高 SP、腿概率=各结果概率相加 等口径） */
+     腿赔率=最低 SP、腿概率=各结果概率相加 等口径） */
   JX.simLast = function () { return lastSim; };
   /* 异步加载昨日复盘数据（api/sim-review.json）；严格日期门禁在 reviewCard() 里执行 */
   JX.setSimReview = function (doc) {

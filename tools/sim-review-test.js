@@ -230,10 +230,20 @@ if (JSDOM) {
         assert.ok(body.innerHTML.indexOf('✗ 错') > -1, '未中徽章缺失');
         assert.ok(body.innerHTML.indexOf('6.7%') > -1, '命中率应为 1/15');
       });
+      ok('投入金额：每注 ¥100（2元×50倍）、本栏合计 ¥1500', function () {
+        var ths = w.document.querySelectorAll('.rv-detail thead th');
+        assert.strictEqual(ths.length, 5, '逐注表应有 5 列');
+        assert.ok(ths[3].textContent.indexOf('投入金额') > -1, '缺少投入金额列');
+        var cells = w.document.querySelectorAll('.rv-detail tbody tr td:nth-child(4)');
+        assert.strictEqual(cells.length, 15, '每注都应有投入金额');
+        for (var i = 0; i < cells.length; i++) assert.strictEqual(cells[i].textContent, '¥100', '每注投入应为 ¥100');
+        assert.ok(body.innerHTML.indexOf('本栏 15 注合计 <b>¥1500</b>') > -1, '汇总条缺少总投入 ¥1500');
+      });
       ok('换玩法就看那一栏（同一套参数键）', function () {
         clickSel('[data-scombo="ttg"]');
         assert.ok(body.innerHTML.indexOf('总进球组合 · 2 串 1') > -1, '未切到总进球栏');
         assert.ok(body.innerHTML.indexOf('0.0%') > -1, '总进球应为 0/15');
+        assert.ok(body.innerHTML.indexOf('本栏 15 注合计 <b>¥1500</b>') > -1, '切换玩法后投入口径应一致');
         clickSel('[data-scombo="had"]');
       });
       ok('无该档快照时明确说没有，并给一键跳转按钮', function () {

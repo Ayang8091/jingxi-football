@@ -6,7 +6,7 @@
      · 每场的结果数 = 该场在「今日预测」里的结果数：
        胜平负 / 让球胜平负 1 条，总进球 2 条；
      · 同一场比赛在同一玩法下的多个结果「合并为一条腿」（复式），
-       如「周一001 中国女 vs 菲律宾女 总进球 · 2球、3球」，腿赔率 = 腿内最高的 SP；
+       如「周一001 中国女 vs 菲律宾女 总进球 · 2球、3球」，腿赔率 = 腿内最低的 SP；
      · 单玩法组合：每场取该玩法全部结果；
      · 双玩法组合：主玩法只占 1 场（1 条），其余（关数-1）场归第二玩法（每场全部结果）。
    于是 2 串 1 的构成是：
@@ -92,15 +92,15 @@ function overallOpt() {                       // 切到「全部」赔率区间�
 }
 
 /* 一条腿的 DOM 文本形如：
-   周一001 中国女 vs 菲律宾女 总进球 · 2球、3球@3.95（取最高，3.95/4.45）
-   解析出：场次号、玩法、各结果、腿赔率（单结果=SP；多结果=腿内最高 SP） */
+   周一001 中国女 vs 菲律宾女 总进球 · 2球、3球@3.95（取最低，3.95/4.45）
+   解析出：场次号、玩法、各结果、腿赔率（单结果=SP；多结果=腿内最低 SP） */
 var LEG_RE = /^(\S+)\s+([\s\S]*?)(让球胜平负|胜平负|总进球|半全场|比分)\s*·\s*([^@]+)@(.+)$/;
 function parseLeg(div) {
   var t = div.textContent.replace(/\s+/g, ' ').trim();
   var m = LEG_RE.exec(t);
   if (!m) return null;
   var oddsTxt = m[5].trim();
-  var mm = /^([\d.]+)（取最高，([\d.]+(?:\/[\d.]+)*)）$/.exec(oddsTxt);
+  var mm = /^([\d.]+)（取最低，([\d.]+(?:\/[\d.]+)*)）$/.exec(oddsTxt);
   return {
     no: m[1], play: m[3],
     sels: m[4].trim().split('、'),
@@ -228,13 +228,13 @@ setTimeout(function () {
     trows.length > 0 && trows[0].legs.every(function (l) { return l.n === 2; }));
   ck('总进球组合：腿文本形如「… 总进球 · 2球、3球@…」（' + (trows[0] ? trows[0].legs[0].sels.join('、') : '-') + '）',
     !!trows[0] && trows[0].legs[0].sels.length === 2);
-  ck('总进球组合：多结果腿按「取最高」计价（' + (trows[0] ? trows[0].legs[0].oddsTxt : '-') + '）',
-    !!trows[0] && trows[0].legs.every(function (l) { return /取最高/.test(l.oddsTxt); }));
-  /* 腿赔率 = 腿内各结果 SP 的最高值（不做相乘） */
+  ck('总进球组合：多结果腿按「取最低」计价（' + (trows[0] ? trows[0].legs[0].oddsTxt : '-') + '）',
+    !!trows[0] && trows[0].legs.every(function (l) { return /取最低/.test(l.oddsTxt); }));
+  /* 腿赔率 = 腿内各结果 SP 的最低值（不做相乘） */
   var odOk = trows.length > 0 && trows[0].legs.every(function (l) {
-    return Math.abs(Math.max.apply(null, l.cands) - Number(l.spTxt)) < 0.02;
+    return Math.abs(Math.min.apply(null, l.cands) - Number(l.spTxt)) < 0.02;
   });
-  ck('总进球组合：腿赔率 = 腿内最高的 SP', odOk);
+  ck('总进球组合：腿赔率 = 腿内最低的 SP', odOk);
   /* 组合赔率 = 各腿腿赔率相乘 */
   var combOk = trows.length > 0 && trows[0].legs.every(function () { return true; }) &&
     (function () {
@@ -247,11 +247,11 @@ setTimeout(function () {
   ck('总进球组合：组合赔率 = 各腿腿赔率相乘', combOk);
   /* 用页面内部结果精确校验赔率/概率口径（JX.simLast） */
   var S = w.JX.simLast();
-  ck('总进球组合：腿赔率 = 腿内最高 SP（按内部数据）',
+  ck('总进球组合：腿赔率 = 腿内最低 SP（按内部数据）',
     !!S && S.shown.length > 0 && S.shown.every(function (c) {
       return c.legs.every(function (lg) {
-        var mx = Math.max.apply(null, lg.legs.map(function (l) { return l.sp; }));
-        return Math.abs(mx - lg.sp) < 1e-9;
+        var mn = Math.min.apply(null, lg.legs.map(function (l) { return l.sp; }));
+        return Math.abs(mn - lg.sp) < 1e-9;
       });
     }));
   ck('总进球组合：组合赔率 = 各腿腿赔率相乘（按内部数据）',
@@ -284,8 +284,8 @@ setTimeout(function () {
   ck('总进球组合：EV 单元格 = (联合概率 × 组合赔率 − 1) × 100', evOk);
   click('[data-scombo="had"]');
   overallOpt();
-  ck('胜平负组合：单结果腿赔率为单个 SP（不带取最高标注）',
-    rowLegs().every(function (r) { return r.legs.every(function (l) { return !/取最高/.test(l.oddsTxt); }); }));
+  ck('胜平负组合：单结果腿赔率为单个 SP（不带取最低标注）',
+    rowLegs().every(function (r) { return r.legs.every(function (l) { return !/取最低/.test(l.oddsTxt); }); }));
 
   console.log('== 5. 混合模式不受影响（每场 1 条腿，关数 = 场数 = 腿数） ==');
   click('[data-scombo="mix3"]');
@@ -324,8 +324,8 @@ setTimeout(function () {
   });
   ck('手动混合组合：同一场比赛不重复串联（重复行 ' + mDup.length + '）', mDup.length === 0);
   var mTtg = mrows.length && mrows[0].legs.filter(function (l) { return l && l.play === '总进球'; })[0];
-  ck('手动混合组合：总进球腿为复式（2 个结果、带「取最高」，' + (mTtg ? mTtg.sels.join('、') + '@' + mTtg.oddsTxt : '-') + '）',
-    !!mTtg && mTtg.n === 2 && /取最高/.test(mTtg.oddsTxt));
+  ck('手动混合组合：总进球腿为复式（2 个结果、带「取最低」，' + (mTtg ? mTtg.sels.join('、') + '@' + mTtg.oddsTxt : '-') + '）',
+    !!mTtg && mTtg.n === 2 && /取最低/.test(mTtg.oddsTxt));
 
   /* 同场再加一个玩法 → 该场出现两个可选腿，组合数应增加 */
   click('[data-smplay="' + mids[0] + '|总进球"]');
@@ -337,13 +337,13 @@ setTimeout(function () {
   });
   ck('手动混合组合：只出现勾选过的玩法（不合格 ' + mixBad.length + ' 组）', mixBad.length === 0);
 
-  /* simLast 精确口径：腿赔率 = 腿内最高 SP、腿概率 = 相加、组合赔率 = 相乘 */
+  /* simLast 精确口径：腿赔率 = 腿内最低 SP、腿概率 = 相加、组合赔率 = 相乘 */
   var MS = w.JX.simLast();
-  ck('手动混合组合：腿赔率 = 腿内最高 SP（按内部数据）',
+  ck('手动混合组合：腿赔率 = 腿内最低 SP（按内部数据）',
     !!MS && MS.shown.length > 0 && MS.shown.every(function (c) {
       return c.legs.every(function (lg) {
-        var mx = Math.max.apply(null, lg.legs.map(function (l) { return l.sp; }));
-        return Math.abs(mx - lg.sp) < 1e-9;
+        var mn = Math.min.apply(null, lg.legs.map(function (l) { return l.sp; }));
+        return Math.abs(mn - lg.sp) < 1e-9;
       });
     }));
   ck('手动混合组合：联合概率 = 各腿腿概率相乘、腿概率 = 腿内各结果概率相加',
