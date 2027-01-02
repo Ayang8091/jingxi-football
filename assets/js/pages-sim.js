@@ -38,9 +38,6 @@
      「显示多少就快照多少」：多存的部分用户赛前没看见，算进命中率就是虚的。 */
   var SHOW_N = 15;
   var TOP_BUDGET = SHOW_N;  // 选注预算 = 展示注数（不再多存 50 注）
-  /* 昨日复盘投入金额口径：每注 2 元 × 50 倍 = ¥100/注，按注数线性累加 */
-  var BET_UNIT = 2, BET_MULT = 50;
-  function stakeOf(notes) { return notes * BET_UNIT * BET_MULT; }
 
   /* 昨日复盘数据（api/sim-review.json）：异步加载，渲染时严格按北京时间昨日门禁校验 */
   var simReview = null;
@@ -1085,9 +1082,7 @@
       '复盘就只判这 <b>' + group.combos.length + '</b> 注（显示多少就快照多少）' +
       ((group.cand && group.cand > group.combos.length)
         ? '；当次共筛出 ' + group.cand + ' 组可行搭配，其余 ' + (group.cand - group.combos.length) + ' 组赛前未展示、不计入'
-        : '') + '。</div>' +
-      '<div class="rv-hero-s" style="margin-top:6px">投入金额：<b>每注 ¥' + stakeOf(1) + '</b>（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍）· ' +
-      '本栏 ' + group.combos.length + ' 注合计 <b>¥' + stakeOf(group.combos.length) + '</b></div></div>' +
+        : '') + '。</div></div>' +
       '<div class="rv-hero-note">逐条对照今日预测页「昨日」清单：每条腿的 ✓中/✗未中<b>直接取该清单已判定结果</b>，不做事后重算；' +
       '<b>整注所有腿全中才计「对」</b>，任一腿无彩果则该注「待定」不计入。' +
       '上方大号百分比是<b>整注命中率</b>（组合级），不是单腿命中率的加权，也不是「每场对错的平均」。' +
@@ -1105,19 +1100,16 @@
       return '<tr' + (hit === true ? ' class="rv-row-hit"' : '') + '><td><b>' + (i + 1) + '</b></td>' +
         '<td style="max-width:520px">' + legs + '</td>' +
         '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
-        '<td class="num"><b>¥' + stakeOf(1) + '</b></td>' +
         '<td>' + badge + '</td></tr>';
     }).join('');
     var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
       '<thead><tr><th>#<br><span class="tiny muted">共 ' + group.combos.length + ' 注</span></th>' +
       '<th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th>' +
-      '<th class="num">投入金额<br><span class="tiny muted">' + BET_UNIT + '元×' + BET_MULT + '倍</span></th>' +
       '<th>整注复盘<br><span class="tiny muted">✓对 ' + group.hit + ' 注 · 全腿中=对</span></th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
       '本表就是该玩法赛前在「今日」栏目给你看的那 <b>' + group.combos.length + ' 注</b>（显示多少就快照多少），统计分母与表格行数完全一致：命中 ' + group.hit + ' 注 / 判定 ' + group.total + ' 注。绿色底为命中注，按快照生成时的选注口径排序。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定（不事后重算）；' +
-      '整注「对」= 所有腿全中。每注投入 <b>¥' + stakeOf(1) + '</b>（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍），本栏合计投入 <b>¥' + stakeOf(group.combos.length) + '</b>。' +
-      '只显示当前这一种玩法的这一栏，导出图片也只出这一栏。</p></div></div>';
+      '整注「对」= 所有腿全中。只显示当前这一种玩法的这一栏，导出图片也只出这一栏。</p></div></div>';
 
     return title + fbNote + hero + table + '</div></div>' + compareCard(doc, group);
   }
@@ -1379,7 +1371,6 @@
     function f(sz, wt) { measure.font = (wt || 400) + ' ' + sz + 'px ' + FONT; return measure; }
     function fitTxt(c, t, maxW) {
       var txt = String(t || '');
-      if (c.measureText(txt).width <= maxW) return txt;
       while (txt.length > 1 && c.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1);
       return txt + '…';
     }
@@ -1416,7 +1407,7 @@
       { l: '有彩果场次', v: String(Object.keys(R.pool || {}).length) + ' 场' }
     ];
     var KPI_W = (CARD_W - GAP * 3) / 4, KPI_H = 92;
-    var HEAD_H = 210, KPI_TOP = 30, FOOT_H = 108, SECT_T = 26;
+    var HEAD_H = 196, KPI_TOP = 30, FOOT_H = 92, SECT_T = 26;
     var totalH = HEAD_H + KPI_TOP + KPI_H + SECT_T +
       items.reduce(function (sum, it) { return sum + it.h + GAP; }, -GAP) + FOOT_H;
 
@@ -1439,10 +1430,8 @@
     ctx.fillText('昨日(' + R.yd + ') 整注命中率 ' + rateTxt + '（' + state.k + ' 场全对才算 1 注命中）', PAD, 132);
     ink('rgba(255,255,255,.78)'); sf(14, 400);
     ctx.fillText('赛前模拟快照 vs 今日预测页「昨日」已判定赛果 · 每条腿 ✓中/✗未中 · 整注全中才计「对」', PAD, 160);
-    ink('rgba(255,255,255,.72)'); sf(13, 400);
-    ctx.fillText('投入金额：每注 ¥' + stakeOf(1) + '（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍）· 本栏 ' + items.length + ' 注合计 ¥' + stakeOf(items.length), PAD, 178);
     ink('rgba(255,255,255,.6)'); sf(12, 400);
-    ctx.fillText('生成时间：' + nowStr2() + (R.fallback ? '　·　所选区间无快照，已展示最接近的 ' + rangeLabel(R.lo, R.hi) : ''), PAD, 196);
+    ctx.fillText('生成时间：' + nowStr2() + (R.fallback ? '　·　所选区间无快照，已展示最接近的 ' + rangeLabel(R.lo, R.hi) : ''), PAD, 182);
 
     var y = HEAD_H + KPI_TOP;
     kpis.forEach(function (k, i) {
@@ -1471,9 +1460,6 @@
       ink(EX.accent); sf(20, 800);
       var od = fmtOdds(it.odds);
       ctx.fillText(od, fx - ctx.measureText(od).width, y + IN + 34);
-      ink(EX.ink3); sf(12, 500);
-      var st = '¥' + stakeOf(1);
-      ctx.fillText(st, fx - ctx.measureText(st).width, y + IN + 56);
 
       var lx = PAD + IN + RANK_W, ly = y + IN + 4;
       it.legs.forEach(function (lg, li) {
@@ -1489,12 +1475,11 @@
       });
       y += it.h + GAP;
     });
-    y = totalH - FOOT_H + 24;
+    y += FOOT_H - GAP;
 
     ink(EX.ink3); sf(12, 400);
-    ctx.fillText('每注全腿命中计「对」；任一条腿 ✗ 即整注 ✗；任一腿无官方彩果则标「待定」、不计入判定。', PAD, y);
-    ctx.fillText('投入金额：每注 ¥' + stakeOf(1) + '（' + BET_UNIT + ' 元 × ' + BET_MULT + ' 倍），本栏 ' + items.length + ' 注合计 ¥' + stakeOf(items.length) + '。', PAD, y + 24);
-    ctx.fillText('本图由赛前模拟快照与赛后赛果自动比对生成，仅供结构复盘参考，不构成投注建议。', PAD, y + 48);
+    ctx.fillText('每注全腿命中计「对」；任一条腿 ✗ 即整注 ✗；任一腿无官方彩果则标「待定」、不计入判定。', PAD, y + 20);
+    ctx.fillText('本图由赛前模拟快照与赛后赛果自动比对生成，仅供结构复盘参考，不构成投注建议。', PAD, y + 44);
     return cv.toDataURL('image/png');
   }
 
