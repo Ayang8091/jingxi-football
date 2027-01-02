@@ -791,24 +791,25 @@
         (ctext ? '本模式每注构成为 ' + U.esc(ctext) + '，' : '') +
         '可放宽赔率区间' + (cfg.manual ? '，或增删所选场次与玩法' : '或调整关数') + '。</div>';
     } else {
-      body = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense">' +
-        '<thead><tr><th>#</th><th>串关明细（每注 ' + k + ' 腿 · 每腿 1 场）</th><th class="num">组合赔率</th>' +
-        '<th class="num">联合概率</th><th class="num">公平赔率</th><th class="num">EV</th><th>依据</th></tr></thead><tbody>' +
+      body = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense sim-combo-tbl">' +
+        '<thead><tr><th class="sim-c-idx">#</th><th class="sim-c-legs">串关明细（每注 ' + k + ' 腿 · 每腿 1 场）</th>' +
+        '<th class="sim-c-sp">组合赔率</th>' +
+        '<th class="sim-c-p">联合概率</th><th class="sim-c-fair">公平赔率</th><th class="sim-c-ev">EV</th><th class="sim-c-src">依据</th></tr></thead><tbody>' +
         shown.map(function (c, i) {
           var allRec = c.legs.every(function (x) {
             return x.legs.every(function (l) { return l.src === '今日预测' || l.src === '演示推荐' || l.src === '截图清单'; });
           });
           var ev = evOf(c);
           return '<tr>' +
-            '<td><b>' + (i + 1) + '</b></td>' +
-            '<td style="max-width:430px"><div>' + legTxt(c.legs[0]) + '</div>' +
+            '<td class="sim-c-idx"><b>' + (i + 1) + '</b></td>' +
+            '<td class="sim-c-legs"><div>' + legTxt(c.legs[0]) + '</div>' +
               c.legs.slice(1).map(function (x) { return '<div style="margin-top:4px">' + legTxt(x) + '</div>'; }).join('') +
             '</td>' +
-            '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
-            '<td class="num"><b>' + U.pct(c.p, 2) + '</b></td>' +
-            '<td class="num muted">' + U.num(1 / c.p, 2) + '</td>' +
-            '<td class="num ' + (ev >= 0 ? 'pos' : 'neg') + '"><b>' + U.signed(ev, 1) + '</b></td>' +
-            '<td>' + (shotActive()
+            '<td class="sim-c-sp"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
+            '<td class="sim-c-p"><b>' + U.pct(c.p, 2) + '</b></td>' +
+            '<td class="sim-c-fair muted">' + U.num(1 / c.p, 2) + '</td>' +
+            '<td class="sim-c-ev ' + (ev >= 0 ? 'pos' : 'neg') + '"><b>' + U.signed(ev, 1) + '</b></td>' +
+            '<td class="sim-c-src">' + (shotActive()
               ? '<span class="tag t-gold">截图清单依据</span>'
               : (allRec ? '<span class="tag t-win">今日预测依据</span>' : '<span class="tag t-brand">含模型首选</span>')) + '</td>' +
             '</tr>';
