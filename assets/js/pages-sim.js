@@ -848,16 +848,18 @@
   function rvSortLabel(v) { return v === 'ev' ? 'EV 期望' : '命中概率'; }
   function rvReuseLabel(v) { return v ? '≤' + v + ' 次' : '不限'; }
   /* 6 种固定搭配的展示文案（与 COMBOS 的 compText 同口径） */
-  function rvLegLine(leg, legHit, pool) {
+  function rvLegLine(leg, pool) {
     var mid = String(leg[0]), no = leg[1] || '', play = leg[2] || '', sels = leg[3] || [];
     var g = pool && pool[mid];
     var name = g ? g.name : '';
-    var mark = legHit === true ? '<span class="rv-ok">✓ 中</span>'
-      : (legHit === false ? '<span class="rv-no">✗ 未中</span>' : '<span class="rv-pend">待定</span>');
     return '<div class="rv-legline"><span class="rv-lname"><b>' + U.esc(no) + '</b>' +
       (name ? ' ' + U.esc(name) : '') + '</span>' +
       '<span class="tiny muted"> ' + U.esc(play) + ' · <b style="color:var(--accent)">' +
-      U.esc(sels.join('、')) + '</b></span>' + mark + '</div>';
+      U.esc(sels.join('、')) + '</b></span></div>';
+  }
+  function rvLegMark(legHit) {
+    return '<div class="rv-legmark">' + (legHit === true ? '<span class="rv-ok">✓ 中</span>'
+      : (legHit === false ? '<span class="rv-no">✗ 未中</span>' : '<span class="rv-pend">待定</span>')) + '</div>';
   }
   /* 策略对照卡：同一档、同一批赛果，两套选注规则并排（旧：EV·复用不限 ／ 新：概率·单腿≤3）。
      只比「当前这一栏」的 15 注 vs 15 注；累计也只累加同一档，
@@ -1094,18 +1096,20 @@
       var hit = c.hit;
       var badge = hit === true ? '<span class="rv-res ok">✓ 对</span>'
         : (hit === false ? '<span class="rv-res no">✗ 错</span>' : '<span class="rv-res pend">待定</span>');
-      var legs = c.legs.map(function (leg, li) {
-        return rvLegLine(leg, c.legHits && c.legHits[li], pool);
-      }).join('');
-      return '<tr' + (hit === true ? ' class="rv-row-hit"' : '') + '><td><b>' + (i + 1) + '</b></td>' +
-        '<td style="max-width:520px">' + legs + '</td>' +
-        '<td class="num"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
-        '<td>' + badge + '</td></tr>';
+      var legs = c.legs.map(function (leg) { return rvLegLine(leg, pool); }).join('');
+      var marks = c.legs.map(function (leg, li) { return rvLegMark(c.legHits && c.legHits[li]); }).join('');
+      return '<tr' + (hit === true ? ' class="rv-row-hit"' : '') + '><td class="rv-c-idx"><b>' + (i + 1) + '</b></td>' +
+        '<td class="rv-c-legs">' + legs + '</td>' +
+        '<td class="rv-c-marks">' + marks + '</td>' +
+        '<td class="rv-c-odds"><b style="color:var(--accent)">' + U.odds(c.sp) + '</b></td>' +
+        '<td class="rv-c-res">' + badge + '</td></tr>';
     }).join('');
     var table = '<div class="card-b flush"><div class="scrollx"><table class="tbl tbl-dense rv-detail">' +
-      '<thead><tr><th>#<br><span class="tiny muted">共 ' + group.combos.length + ' 注</span></th>' +
-      '<th>串关明细（逐腿对照昨日赛果）</th><th class="num">组合赔率</th>' +
-      '<th>整注复盘<br><span class="tiny muted">✓对 ' + group.hit + ' 注 · 全腿中=对</span></th></tr></thead>' +
+      '<thead><tr><th class="rv-c-idx">#<br><span class="tiny muted">共 ' + group.combos.length + ' 注</span></th>' +
+      '<th class="rv-c-legs">串关明细（逐腿对照昨日赛果）</th>' +
+      '<th class="rv-c-marks">逐腿结果</th>' +
+      '<th class="rv-c-odds">组合赔率</th>' +
+      '<th class="rv-c-res">整注复盘<br><span class="tiny muted">✓对 ' + group.hit + ' 注 · 全腿中=对</span></th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="card-b" style="border-top:1px solid var(--line)"><p class="tiny muted mb0">' +
       '本表就是该玩法赛前在「今日」栏目给你看的那 <b>' + group.combos.length + ' 注</b>（显示多少就快照多少），统计分母与表格行数完全一致：命中 ' + group.hit + ' 注 / 判定 ' + group.total + ' 注。绿色底为命中注，按快照生成时的选注口径排序。每条腿的 ✓中/✗未中来自今日预测页「昨日」清单对赛前锁定推荐的判定（不事后重算）；' +

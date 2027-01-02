@@ -751,13 +751,37 @@ input[type="checkbox"][data-leg] {
 @media (max-width:720px){ .rv-samples { grid-template-columns:1fr; } .rv-hero-v { font-size:36px; } }
 
 /* ---------- 昨日复盘 · 逐注联动视图 ---------- */
-.rv-legline { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; padding:3px 0; border-bottom:1px dashed var(--line); }
-.rv-legline:last-child { border-bottom:0; }
+/* 等比例列宽：明细占主体，逐腿结果 / 组合赔率 / 整注复盘三列均分对齐 */
+.rv-detail { table-layout:fixed; }
+.rv-detail .rv-c-idx  { width:8%;  text-align:center; vertical-align:middle; }
+.rv-detail .rv-c-legs { width:38%; vertical-align:top; }
+.rv-detail .rv-c-marks{ width:18%; text-align:center; vertical-align:top; }
+.rv-detail .rv-c-odds { width:18%; text-align:center; vertical-align:middle; }
+.rv-detail .rv-c-res  { width:18%; text-align:center; vertical-align:middle; }
+.rv-detail td { vertical-align:middle; }
+.rv-legline, .rv-legmark {
+  display:flex; align-items:center; min-height:36px; padding:6px 0;
+  border-bottom:1px dashed var(--line); box-sizing:border-box;
+}
+.rv-legline:last-child, .rv-legmark:last-child { border-bottom:0; }
+.rv-legline { flex-wrap:wrap; gap:2px 8px; }
+.rv-legmark { justify-content:center; }
 .rv-lname { color:var(--ink); font-size:12.5px; }
-.rv-ok { color:var(--lose); font-weight:700; font-size:11.5px; margin-left:auto; white-space:nowrap; }
-.rv-no { color:var(--win); font-weight:700; font-size:11.5px; margin-left:auto; white-space:nowrap; }
-.rv-pend { color:var(--ink-3); font-size:11.5px; margin-left:auto; white-space:nowrap; }
-.rv-detail td { vertical-align:top; }
+.rv-ok, .rv-no, .rv-pend {
+  display:inline-block; padding:2px 9px; border-radius:10px;
+  font-size:11.5px; font-weight:700; white-space:nowrap;
+}
+.rv-ok { color:var(--lose); background:var(--lose-soft); }
+.rv-no { color:var(--win); background:var(--win-soft); }
+.rv-pend { color:var(--ink-3); background:var(--panel-2); }
+@media (max-width:720px){
+  .rv-detail .rv-c-idx { width:36px; }
+  .rv-detail .rv-c-legs { width:42%; }
+  .rv-detail .rv-c-marks { width:18%; }
+  .rv-detail .rv-c-odds { width:14%; }
+  .rv-detail .rv-c-res { width:16%; }
+  .rv-ok, .rv-no, .rv-pend { padding:2px 6px; font-size:11px; }
+}
 .rv-res { display:inline-block; padding:2px 9px; border-radius:12px; font-size:12px; font-weight:700; white-space:nowrap; }
 .rv-res.ok { background:var(--lose-soft); color:var(--lose); border:1px solid #bfe6d8; }
 .rv-detail tr.rv-row-hit td { background:var(--lose-soft); }
