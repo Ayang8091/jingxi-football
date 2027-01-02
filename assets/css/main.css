@@ -767,7 +767,7 @@ input[type="checkbox"][data-leg] {
 /* 等比例列宽：明细占主体，逐腿结果 / 组合赔率 / 整注复盘三列均分对齐 */
 .rv-detail { table-layout:fixed; }
 .rv-detail .rv-c-idx  { width:8%;  text-align:center; vertical-align:middle; }
-.rv-detail .rv-c-legs { width:38%; vertical-align:top; }
+.rv-detail .rv-c-legs { width:38%; text-align:left; vertical-align:top; }
 .rv-detail .rv-c-marks{ width:18%; text-align:center; vertical-align:top; }
 .rv-detail .rv-c-odds { width:18%; text-align:center; vertical-align:middle; }
 .rv-detail .rv-c-res  { width:18%; text-align:center; vertical-align:middle; }
@@ -777,7 +777,7 @@ input[type="checkbox"][data-leg] {
   border-bottom:1px dashed var(--line); box-sizing:border-box;
 }
 .rv-legline:last-child, .rv-legmark:last-child { border-bottom:0; }
-.rv-legline { flex-wrap:wrap; gap:2px 8px; }
+.rv-legline { flex-wrap:wrap; justify-content:flex-start; gap:2px 8px; }
 .rv-legmark { justify-content:center; }
 .rv-lname { color:var(--ink); font-size:12.5px; }
 .rv-ok, .rv-no, .rv-pend {
