@@ -732,13 +732,13 @@ input[type="checkbox"][data-leg] {
 .sim-combo-tbl { table-layout:fixed; width:100%; }
 .sim-combo-tbl th, .sim-combo-tbl td { text-align:center; vertical-align:middle; }
 .sim-combo-tbl .sim-c-idx  { width:6%; }
-.sim-combo-tbl .sim-c-legs { width:34%; }
+.sim-combo-tbl .sim-c-legs { width:34%; text-align:left; }
 .sim-combo-tbl .sim-c-sp   { width:12%; }
 .sim-combo-tbl .sim-c-p    { width:12%; }
 .sim-combo-tbl .sim-c-fair { width:12%; }
 .sim-combo-tbl .sim-c-ev   { width:12%; }
 .sim-combo-tbl .sim-c-src  { width:12%; }
-.sim-combo-tbl .sim-c-legs div { display:inline-block; text-align:left; }
+.sim-combo-tbl .sim-c-legs div { display:block; text-align:left; }
 @media (max-width:720px){ .sim-combo-tbl { min-width:760px; } }
 
 /* ---------- 昨日复盘（串关模拟） ---------- */
